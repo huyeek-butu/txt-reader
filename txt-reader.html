@@ -366,7 +366,7 @@
   /* 章节目录（v1.25）：章级平铺，节/讲/集级缩进一级 */
   .toc-item { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .toc-item.lv1 { padding-left: 26px; color: var(--muted); }
-  /* 双击正文定位到的章节：跟随主题色，左竖条 + 淡底，和搜索命中/选中行区分开 */
+  /* 当前章节（双击正文定位 / 点击目录跳转）：跟随主题色，左竖条 + 淡底，和搜索命中/选中行区分开 */
   .toc-item.current {
     background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, transparent), color-mix(in srgb, var(--accent2) 16%, transparent));
     box-shadow: inset 3px 0 0 var(--accent);
@@ -1080,7 +1080,7 @@
               <div class="help-header">
                 <div class="help-icon">📄</div>
                 <div class="help-title">TXT 阅读器</div>
-                <div class="help-version">v1.29</div>
+                <div class="help-version">v1.30</div>
               </div>
 
               <div class="help-section">
@@ -3751,7 +3751,10 @@
         item.textContent = en.text;
         item.title = en.text;
         item.addEventListener('click', () => {
-          clearActive();   // 用户主动跳章：不再保留「双击位置」的定位高亮
+          // v1.30：点击跳章后保留「当前章节」高亮（与双击定位同一视觉：淡底 + 左竖条），
+          // 换文件 / 重排重建目录才清除——否则点完条目没有任何"我已在这里"的反馈。
+          activeLi = en.li;
+          paintActive(false);
           ensureRowsUpTo(en.li);
           const vr = state.lineFirstVisualRow[en.li];
           if (!(vr >= 0)) return;
