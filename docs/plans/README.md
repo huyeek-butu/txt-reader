@@ -14,7 +14,7 @@
 （A 的存盘模块可被 D 复用；B 不依赖任何模块，可独立上线；C 的紧迫性取决于日常文本规模）
 
 **计划基线**：`plans-v1.0-frozen`（计划文档自身版本）
-**代码基线**：`v1.30-beautify`（commit 见 git，分支 `main`）— 计划文档首次落成时为 `v1.9-punct-combos`（`6060ee6`），A 交付后为 `v1.12-stable`（`2de5c3d`），B 交付后为 `v1.13-speak`，起点修订后为 `v1.14-speak-start`，可读性与停顿修订后为 `v1.15-speak-contrast-gap`，顶栏按钮分组后为 `v1.16-btn-order`，PLAN-C 阶段一/二/三 后为 `v1.17-perf-mobile`，PLAN-C 收口后为 `v1.18-chunked-layout`，PLAN-C 遗留清账后为 `v1.19-landscape-compact`，PLAN-D 交付后为 `v1.20-annotate-export`，跨空行修复后为 `v1.21-blank-excerpt`，侧栏面板独占后为 `v1.22-panel-solo`，独占还原改单击后为 `v1.23-solo-click-restore`，开头书名单独成段后为 `v1.24-head-title`，章节目录后为 `v1.25-toc`，阅读定位增强后为 `v1.26-page-end-toc-locate`，安卓适配后为 `v1.27-android-adaptive`，底栏合并后为 `v1.28-statusbar-merge`，阅读进度后为 `v1.29-progress`，视觉统一与两处缺陷修复后为 `v1.30-beautify`。
+**代码基线**：`v1.31-beautify`（commit 见 git，分支 `main`）— 计划文档首次落成时为 `v1.9-punct-combos`（`6060ee6`），A 交付后为 `v1.12-stable`（`2de5c3d`），B 交付后为 `v1.13-speak`，起点修订后为 `v1.14-speak-start`，可读性与停顿修订后为 `v1.15-speak-contrast-gap`，顶栏按钮分组后为 `v1.16-btn-order`，PLAN-C 阶段一/二/三 后为 `v1.17-perf-mobile`，PLAN-C 收口后为 `v1.18-chunked-layout`，PLAN-C 遗留清账后为 `v1.19-landscape-compact`，PLAN-D 交付后为 `v1.20-annotate-export`，跨空行修复后为 `v1.21-blank-excerpt`，侧栏面板独占后为 `v1.22-panel-solo`，独占还原改单击后为 `v1.23-solo-click-restore`，开头书名单独成段后为 `v1.24-head-title`，章节目录后为 `v1.25-toc`，阅读定位增强后为 `v1.26-page-end-toc-locate`，安卓适配后为 `v1.27-android-adaptive`，底栏合并后为 `v1.28-statusbar-merge`，阅读进度后为 `v1.29-progress`，目录点击保留高亮后为 `v1.30-toc-click-hl`，视觉统一与两处缺陷修复后为 `v1.31-beautify`。
 
 ---
 

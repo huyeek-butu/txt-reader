@@ -77,7 +77,7 @@
     --kw-bg2:    #d9a92f;
     --kw-fg:     #241d0c;
     --kw-shadow: rgba(0, 0, 0, .38);
-    /* 摘录标记色（v1.30）：亮色档 #b45309 压在 #221f2e 上只有约 2.9:1 ——
+    /* 摘录标记色（v1.31）：亮色档 #b45309 压在 #221f2e 上只有约 2.9:1 ——
        摘录面板那枚色点看不出是琥珀，行号与「摘录」小标记也发闷。
        暗色单独补一档浅琥珀（约 6.7:1）；底色同步提亮降透明度，
        让「下划线」与「底色」两种标记在深底上都立得住。 */
@@ -406,7 +406,7 @@
   /* 章节目录（v1.25）：章级平铺，节/讲/集级缩进一级 */
   .toc-item { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .toc-item.lv1 { padding-left: 26px; color: var(--muted); }
-  /* 双击正文定位到的章节：跟随主题色，左竖条 + 淡底，和搜索命中/选中行区分开 */
+  /* 当前章节（双击正文定位 / 点击目录跳转）：跟随主题色，左竖条 + 淡底，和搜索命中/选中行区分开 */
   .toc-item.current {
     background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, transparent), color-mix(in srgb, var(--accent2) 16%, transparent));
     box-shadow: inset 3px 0 0 var(--accent);
@@ -617,7 +617,7 @@
     /* 抽屉里 .panel 是 flex:0 0 auto（高度看内容），而 .panel-body 是 flex:1 1 0
        + min-height:0 —— 在 auto 高度的父级里两者互相等对方定高，浏览器只能算 0：
        展开抽屉后四栏只剩标题条，文件列表 / 搜索结果 / 目录 / 摘录全看不见
-       （v1.30 修，实测面板各 67px、bodyH=0，侧栏高 796px 全是空白）。
+       （v1.31 修，实测面板各 67px、bodyH=0，侧栏高 796px 全是空白）。
        改成「由内容定高 + 保底 96px + 封顶 30vh」，溢出交给抽屉整体滚动。 */
     .sidebar > .panel:not(.collapsed) .panel-body {
       flex: 1 1 auto; min-height: 96px; max-height: 30vh;
@@ -973,7 +973,7 @@
   }
 
   /* ==================================================================
-     v1.30 美化层
+     v1.31 美化层
      统一收在文件末尾：CSS 同权重时靠源码顺序决胜，这样可以直接覆盖
      前面那些带着大量勘误注释的旧规则，而不必去改动它们 —— 原规则的
      行为约束（高度不变量 / 触控判据 / 折行测量口径）全部原样保留。
@@ -1211,7 +1211,7 @@
 
       <!-- 顶栏按「导航 / 文件 / 显示 / 主题 / 操作」分组，组间只靠间距拉开。
            不画竖分隔线：顶栏在窄窗口会换行，某组落在新行首时竖线会变成一条
-           无来由的孤立竖杠（v1.30 移除）。分组只是视觉组织，不改变任何控件的
+           无来由的孤立竖杠（v1.31 移除）。分组只是视觉组织，不改变任何控件的
            id 与行为。 -->
       <div class="ctrl-group">
         <div class="ctrl">
@@ -1378,7 +1378,7 @@
                   <div class="help-title">TXT 阅读器</div>
                   <div class="help-sub">浏览器端中文长文本阅读工具 · 项目 / 搜索 / 翻页</div>
                 </div>
-                <div class="help-version">v1.30</div>
+                <div class="help-version">v1.31</div>
               </div>
 
               <div class="help-section">
@@ -1788,7 +1788,7 @@
     /* 采样是**按字节硬截断**的，第 65536 字节经常切在一个 3 字节汉字中间。
        原先用 `fatal: true` 整段解码，末尾这个残缺序列会直接抛错 —— 于是
        「整份文件是不是 UTF-8」这个判断被「最后半个字是不是完整」决定了：
-       实测 877KB 的中文 UTF-8 样本被判成 GBK，正文全乱码（v1.30 修复）。
+       实测 877KB 的中文 UTF-8 样本被判成 GBK，正文全乱码（v1.31 修复）。
        stream: true 表示「后面还有数据」，允许末尾不完整序列，但对中间任何
        真正非法的字节仍然抛错 —— UTF-8 判定依旧严格，只是不再被截断位置左右。 */
     try {
@@ -4069,7 +4069,10 @@
         item.textContent = en.text;
         item.title = en.text;
         item.addEventListener('click', () => {
-          clearActive();   // 用户主动跳章：不再保留「双击位置」的定位高亮
+          // v1.30：点击跳章后保留「当前章节」高亮（与双击定位同一视觉：淡底 + 左竖条），
+          // 换文件 / 重排重建目录才清除——否则点完条目没有任何"我已在这里"的反馈。
+          activeLi = en.li;
+          paintActive(false);
           ensureRowsUpTo(en.li);
           const vr = state.lineFirstVisualRow[en.li];
           if (!(vr >= 0)) return;
