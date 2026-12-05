@@ -1093,7 +1093,9 @@
   .help-card > .help-section,
   .help-card > .help-tip { grid-column: 1 / -1; }
   .help-head { min-width: 0; }
-  .help-sub { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+  /* 副标题在 375 宽会折成两行：行高定死 1.6 并在字号小的手机上留 4px 间隙，
+     否则 20px 标题 + 12.5px 副标题贴在一起，视觉上像标题的下划线。 */
+  .help-sub { font-size: 12.5px; color: var(--muted); margin-top: 4px; line-height: 1.6; }
   .help-lede { font-size: 13.5px; line-height: 1.85; color: var(--text); }
   .help-section h3 {
     font-size: 12.5px; letter-spacing: .6px; color: var(--accent);
