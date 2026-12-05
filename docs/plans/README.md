@@ -14,7 +14,7 @@
 （A 的存盘模块可被 D 复用；B 不依赖任何模块，可独立上线；C 的紧迫性取决于日常文本规模）
 
 **计划基线**：`plans-v1.0-frozen`（计划文档自身版本）
-**代码基线**：`v1.29-progress`（commit 见 git，分支 `main`）— 计划文档首次落成时为 `v1.9-punct-combos`（`6060ee6`），A 交付后为 `v1.12-stable`（`2de5c3d`），B 交付后为 `v1.13-speak`，起点修订后为 `v1.14-speak-start`，可读性与停顿修订后为 `v1.15-speak-contrast-gap`，顶栏按钮分组后为 `v1.16-btn-order`，PLAN-C 阶段一/二/三 后为 `v1.17-perf-mobile`，PLAN-C 收口后为 `v1.18-chunked-layout`，PLAN-C 遗留清账后为 `v1.19-landscape-compact`，PLAN-D 交付后为 `v1.20-annotate-export`，跨空行修复后为 `v1.21-blank-excerpt`，侧栏面板独占后为 `v1.22-panel-solo`，独占还原改单击后为 `v1.23-solo-click-restore`，开头书名单独成段后为 `v1.24-head-title`，章节目录后为 `v1.25-toc`，阅读定位增强后为 `v1.26-page-end-toc-locate`，安卓适配后为 `v1.27-android-adaptive`，底栏合并后为 `v1.28-statusbar-merge`，阅读进度后为 `v1.29-progress`。
+**代码基线**：`v1.30-beautify`（commit 见 git，分支 `main`）— 计划文档首次落成时为 `v1.9-punct-combos`（`6060ee6`），A 交付后为 `v1.12-stable`（`2de5c3d`），B 交付后为 `v1.13-speak`，起点修订后为 `v1.14-speak-start`，可读性与停顿修订后为 `v1.15-speak-contrast-gap`，顶栏按钮分组后为 `v1.16-btn-order`，PLAN-C 阶段一/二/三 后为 `v1.17-perf-mobile`，PLAN-C 收口后为 `v1.18-chunked-layout`，PLAN-C 遗留清账后为 `v1.19-landscape-compact`，PLAN-D 交付后为 `v1.20-annotate-export`，跨空行修复后为 `v1.21-blank-excerpt`，侧栏面板独占后为 `v1.22-panel-solo`，独占还原改单击后为 `v1.23-solo-click-restore`，开头书名单独成段后为 `v1.24-head-title`，章节目录后为 `v1.25-toc`，阅读定位增强后为 `v1.26-page-end-toc-locate`，安卓适配后为 `v1.27-android-adaptive`，底栏合并后为 `v1.28-statusbar-merge`，阅读进度后为 `v1.29-progress`，视觉统一与两处缺陷修复后为 `v1.30-beautify`。
 
 ---
 
@@ -30,6 +30,7 @@
 
 | 日期 | 内容 | 影响范围 |
 |---|---|---|
+| 2026-12-05 | 视觉统一与两处真缺陷修复（v1.30-beautify，用户提供美化版并要求「保持原有功能、数据结构与业务逻辑稳定」）：① CSS 末尾新增单段美化层（焦点环 / 动效降级 / 顶栏工具条分组 / 控件层级 / 面板质感 / 空态 / 滚动条 / 状态栏编码收组 / 帮助卡片重排 / 窄屏适配），同权重靠源码顺序覆盖旧规则，旧规则的行为约束不动；② `color-mix()` 补 `@supports not` 兜底（旧内核会整条丢弃）；③ 修「顶栏间距被美化层同权重后置声明推翻」——`column-gap` 收进桌面媒体查询，375 宽顶栏内容宽 1447 → **1397px**；④ 修**编码检测 64KB 硬截断**——截断点落在多字节汉字中间即整份误判 GBK，**>64KB 中文 UTF-8 约 2/3 概率正文乱码**（v1 起潜伏），改流式解码，新增 `bench/encoding.js` 9/9；⑤ 修**手机侧栏抽屉 body 高度算成 0**（四栏折叠成一条线），`flex:1 1 0` → `1 1 auto` + `min-height:96px`；⑥ 可达性（面板标题条 `role=button` + Enter/Space）、暗色摘录标记色 2.9:1 → 7.9:1、图标统一。回归 **96/96**；代码基线更新为 `v1.30-beautify` | 全索引 |
 | 2026-10-01 | 四份计划自对话提案落成文档，编号 A–D，冻结为 v1.0 | 全部 |
 | 2026-10-01 | PLAN-A 交付（v1.10-export-save），状态由 FROZEN 改为已交付 | PLAN-A |
 | 2026-10-01 | 登记 `ISSUE-01`（粘贴卡顿，非缺陷）；代码基线更新为 `v1.12-stable` | 全索引 |

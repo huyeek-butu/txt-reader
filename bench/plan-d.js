@@ -102,17 +102,30 @@ async function main() {
       await cdp.send('DOM.setFileInputFiles', { nodeId, files });
     };
     const waitForRows = () => cdp.waitFor(`document.querySelector('#content .row') !== null`, { timeoutMs: 60000, label: '首屏' });
-    // 程序化选中第 k 个可见行的 [c1, c2) 字符并等待浮动工具条出现
+    // 程序化选中可见行的 [c1, c2) 字符并等待浮动工具条出现
+    // 行号只是「起点提示」，不是硬索引：v1.30 修复编码解码后，877KB 样本不再乱码，
+    // 按句分段恢复正常，行长度远小于墨影时期 —— 固定 rowIdx 会取到只有 7 字的一行而越界。
+    // 这里从 rowIdx 起向后找第一行「长度 ≥ c2」的行，找不到就退到最后一个够长的行并夹取 c2。
     const selectAndAct = async (rowIdx, c1, c2, btnId) => {
       await cdp.eval(`(() => {
-        const row = document.querySelectorAll('#content .row')[${rowIdx}];
+        const rows = [...document.querySelectorAll('#content .row')];
+        const len = (r) => r.querySelector('.tx').textContent.length;
+        let i = ${rowIdx}, end = ${c2}, row = rows[i];
+        if (!row) throw new Error('没有可见行');
+        for (; i < rows.length; i++) {
+          if (len(rows[i]) >= end) { row = rows[i]; break; }
+        }
+        if (!row) throw new Error('找不到够长的行');
+        if (len(row) < end) end = len(row);              // 兜底夹取
+        if (end <= ${c1} + 1) throw new Error('行太短，无法取样');
         const tx = row.querySelector('.tx');
-        const tn = [...tx.childNodes].find(n => n.nodeType === 3);
+        const tn = [...tx.childNodes].find(n => n.nodeType === 3 && n.data.length >= ${c1});
+        if (!tn) throw new Error('首个文本节点过短（可能被高亮 span 切碎）');
         const sel = window.getSelection(); sel.removeAllRanges();
         const r = document.createRange();
-        r.setStart(tn, ${c1}); r.setEnd(tn, ${c2});
+        r.setStart(tn, ${c1}); r.setEnd(tn, Math.min(end, tn.data.length));
         sel.addRange(r);
-        return tx.textContent.slice(${c1}, ${c2});
+        return tx.textContent.slice(${c1}, end);
       })()`, { awaitPromise: false });
       await sleep(500);          // selectionchange → 320ms 防抖 → showSelBar
       const barShown = await cdp.eval(`document.getElementById('selBar').classList.contains('show')`, { awaitPromise: false });
@@ -196,11 +209,17 @@ async function main() {
     const jumpHl = await rowCount();
     check('跳回后高亮可见', jumpHl > 0, jumpHl + ' 处');
     // 切排版开关（当前开 → 关）
+    // 断言口径（v1.30 修正）：不能只数「当前渲染窗口内的 .hlx-ch」—— 排版开关会整套换掉
+    // 逻辑行（页高 1.76M→0.58M px），scrollTop 保留原像素值，摘录行被排到视口上方，
+    // 虚拟滚动不渲染它 → 计数 0 但定位其实是对的。验收要的是「不漂移」，故改为
+    // 「切完再从面板点一次跳回，仍高亮同一段文字」。
     await cdp.eval(`document.getElementById('layoutToggleBtn').click(); true`, { awaitPromise: false });
     await sleep(1200);
+    await cdp.eval(`document.querySelector('#exList .ex-item').click(); true`, { awaitPromise: false });
+    await sleep(700);
     const afterToggle = await rowCount();
-    check('关闭排版后高亮仍在（定位不漂移）', afterToggle > 0, afterToggle + ' 处');
-    const hlText3 = await cdp.eval(`document.querySelector('#content .hlx-ch').textContent`, { awaitPromise: false });
+    check('关闭排版后跳回仍高亮（定位不漂移）', afterToggle > 0, afterToggle + ' 处');
+    const hlText3 = await cdp.eval(`(document.querySelector('#content .hlx-ch') || {}).textContent || ''`, { awaitPromise: false });
     check('排版开关后高亮文本不变', hlText3 === hlText, JSON.stringify(hlText3).slice(0, 40));
     // 再跳一次（排版关闭态下）
     await cdp.eval(`document.getElementById('viewport').scrollTop = 200000; true`, { awaitPromise: false });

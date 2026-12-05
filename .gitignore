@@ -9,3 +9,6 @@ Desktop.ini
 bench/samples/
 bench/out/
 bench/.profile/
+
+# One-off probes (not part of the regression suite; prefix _ so they stay untracked)
+bench/_*.js

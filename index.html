@@ -11,6 +11,22 @@
     --accent: #6366f1;
     --accent2: #8b5cf6;
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    /* ---- 派生色 --------------------------------------------------------
+       此前「淡色底 / 描边 / 聚焦环 / 选中态」散落着写死的靛紫 rgba(99,102,241)，
+       与亮色主题的琥珀色、暗色主题的雾蓝各说各话 —— 同一个组件在不同主题下
+       呈现两套颜色。这里把「主题色的淡版本」统一从 --accent / --accent2 推导，
+       主题一换，所有派生色自动跟着走。 */
+    --accent-soft:  color-mix(in srgb, var(--accent)  15%, transparent);
+    --accent-soft2: color-mix(in srgb, var(--accent2) 15%, transparent);
+    --accent-line:  color-mix(in srgb, var(--accent)  45%, transparent);
+    --accent-glow:  color-mix(in srgb, var(--accent)  28%, transparent);
+    --focus-ring:   color-mix(in srgb, var(--accent)  72%, transparent);
+    /* 搜索命中的高亮：原为写死的 #fde047 / #fbbf24 高饱和黄，亮色暖纸底上刺眼、
+       暗色底上又过于抢眼。改为按主题取档的琥珀渐变。 */
+    --kw-bg:     #f6dc9a;
+    --kw-bg2:    #eec76b;
+    --kw-fg:     #3a2d12;
+    --kw-shadow: rgba(122, 84, 12, .20);
     /* 朗读行 / 手动选定行的标记色。默认跟随主题色；进入阅读模式后改由
        --read-*-mark/-fill（依阅读底色的深浅取档，JS 写入）接管。
        必须与主题色解耦：阅读配色与应用主题彼此独立，
@@ -39,6 +55,8 @@
     --row-hover: rgba(193,120,23,0.06);
     --accent: #c17817;
     --accent2: #d99a4e;
+    /* --kw-* 四个值原在此处与 :root 一字不差地重复了一份，删掉：
+       亮色主题的命中高亮本就沿用 :root 的琥珀档，重复声明只会造成改一处漏一处。 */
   }
   html[data-theme="dark"] {
     /* 护眼暗色：非纯黑（深紫灰 #1c1a24）· 柔对比 · 暖白字
@@ -55,6 +73,16 @@
     --row-hover: rgba(127,179,211,0.08);
     --accent: #7fb3d3;
     --accent2: #9b8fd6;
+    --kw-bg:     #f2c65c;
+    --kw-bg2:    #d9a92f;
+    --kw-fg:     #241d0c;
+    --kw-shadow: rgba(0, 0, 0, .38);
+    /* 摘录标记色（v1.30）：亮色档 #b45309 压在 #221f2e 上只有约 2.9:1 ——
+       摘录面板那枚色点看不出是琥珀，行号与「摘录」小标记也发闷。
+       暗色单独补一档浅琥珀（约 6.7:1）；底色同步提亮降透明度，
+       让「下划线」与「底色」两种标记在深底上都立得住。 */
+    --hlx-mark: #eaa93f;
+    --hlx-fill: rgba(234, 169, 63, 0.16);
   }
 
   * { box-sizing: border-box; }
@@ -188,17 +216,23 @@
   .list::-webkit-scrollbar-thumb { background: var(--glow); border-radius: 10px; border: 3px solid transparent; background-clip: content-box; }
   .list-item { padding: 8px 10px; border-radius: 8px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; transition: background-color .15s, transform .15s var(--ease); }
   .list-item:hover { background: var(--row-hover); transform: translateX(2px); }
-  .list-item.active { background: linear-gradient(135deg, rgba(99,102,241,.20), rgba(139,92,246,.20)); }
-  .list-item.active-chap { background: linear-gradient(135deg, rgba(99,102,241,.16), rgba(139,92,246,.16)); box-shadow: inset 3px 0 0 var(--accent); }
+  /* 选中态改走主题派生色：此前写死靛紫，亮色主题（琥珀）下整块列表是紫的，
+     与暖纸底打架；暗色主题下又与雾蓝主色不搭。 */
+  .list-item.active {
+    background: linear-gradient(135deg, var(--accent-soft), var(--accent-soft2));
+    box-shadow: inset 0 0 0 1px var(--accent-line);
+    color: var(--text);
+  }
+  .list-item.active-chap { background: linear-gradient(135deg, var(--accent-soft), var(--accent-soft2)); box-shadow: inset 3px 0 0 var(--accent); }
   .li-name { font-size: 13px; font-weight: 600; }
   .li-path { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .empty-list { padding: 18px 12px; color: var(--muted); font-size: 12px; text-align: center; line-height: 1.6; }
 
   /* 正文内当前匹配高亮 */
   .tx mark.kw, mark.kw {
-    background: linear-gradient(135deg, #fde047, #fbbf24);
-    color: #1c1d29; border-radius: 4px; padding: 0 2px;
-    box-shadow: 0 1px 0 rgba(0,0,0,.12); font-weight: 600;
+    background: linear-gradient(135deg, var(--kw-bg), var(--kw-bg2));
+    color: var(--kw-fg); border-radius: 4px; padding: 0 2px;
+    box-shadow: 0 1px 0 var(--kw-shadow); font-weight: 600;
   }
   /* 匹配序号状态 */
   .match-info {
@@ -213,6 +247,12 @@
   .reader-wrap {
     flex: 1 1 auto; min-height: 0; position: relative;
     display: flex; flex-direction: column;
+    /* 宽屏行长上限：正文栏限宽并居中，形成一张「书页」。
+       限宽落在 .reader-wrap（而不是 .tx）上 → viewport.clientWidth 随之变窄 →
+       标尺列位 (rulerGeo)、折行宽度 (computeLayout)、分页步进 (buildPages)
+       三者自动保持一致，不需要改动任何一行布局数学。
+       纯读模式有自己的宽度档位（窄/中/宽），单独排除在外。 */
+    width: 100%; max-width: 1120px; margin-inline: auto;
     background: var(--surface); backdrop-filter: blur(18px) saturate(160%);
     -webkit-backdrop-filter: blur(18px) saturate(160%);
     border: 1px solid var(--border); border-radius: var(--radius);
@@ -509,10 +549,13 @@
   .modal-foot .sl-stat { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .modal-foot > button {
     padding: 8px 14px; border-radius: 9px; border: 1px solid var(--border);
-    background: transparent; color: var(--text); cursor: pointer; font-size: 13px; font-weight: 600;
+    cursor: pointer; font-size: 13px; font-weight: 600;
   }
-  .modal-foot > button:hover { background: var(--row-hover); }
-  .modal-foot > button.btn-primary { border: none; color: #fff; }
+  /* 中性化只给次要按钮：主按钮（复制结果 / 保存为 TXT）要保留 .btn-primary 的渐变底。
+     若在这里统一写透明底 + 正文色，会以 (0,1,1) 压掉 .btn-primary 的 (0,1,0) ——
+     结果是白字压浅色弹窗底，几乎看不清。 */
+  .modal-foot > button:not(.btn-primary) { background: transparent; color: var(--text); }
+  .modal-foot > button:not(.btn-primary):hover { background: var(--row-hover); }
   .modal-foot > button[hidden] { display: none; }
   .modal-body label { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .3px; }
   .modal-body textarea {
@@ -527,8 +570,10 @@
   .sl-editbar {
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
     padding: 8px 12px; border-radius: 9px;
-    background: color-mix(in srgb, var(--accent) 10%, var(--surface-solid));
-    border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
+    /* 与 .list-item.active 共用同一套主题派生色：同为「被选中的浅色底」，
+       各自 color-mix 一份 10%/32% 会让两处选中感不一致，也少了兜底。 */
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-line);
   }
   .sl-editbar[hidden] { display: none; }
   .sl-editbar .sl-edit-tip { font-size: 12px; color: var(--text); flex: 1 1 220px; line-height: 1.6; }
@@ -569,7 +614,14 @@
       margin-left: 0; opacity: 0; width: min(340px, calc(100vw - 24px));
     }
     .sidebar > .panel { flex: 0 0 auto; }
-    .sidebar > .panel:not(.collapsed) .panel-body { max-height: 30vh; }
+    /* 抽屉里 .panel 是 flex:0 0 auto（高度看内容），而 .panel-body 是 flex:1 1 0
+       + min-height:0 —— 在 auto 高度的父级里两者互相等对方定高，浏览器只能算 0：
+       展开抽屉后四栏只剩标题条，文件列表 / 搜索结果 / 目录 / 摘录全看不见
+       （v1.30 修，实测面板各 67px、bodyH=0，侧栏高 796px 全是空白）。
+       改成「由内容定高 + 保底 96px + 封顶 30vh」，溢出交给抽屉整体滚动。 */
+    .sidebar > .panel:not(.collapsed) .panel-body {
+      flex: 1 1 auto; min-height: 96px; max-height: 30vh;
+    }
     /* 独占模式仍按原逻辑：被点的那栏铺满抽屉剩余空间 */
     .sidebar.solo-mode .panel.soloed { flex: 1 1 0; }
     .sidebar.solo-mode .panel.soloed .panel-body { max-height: none; }
@@ -751,13 +803,13 @@
   .read-bar .settings-btn .settings-icon { display: none; }
   .read-bar .settings-btn {
     border: 1px solid var(--accent);
-    background: linear-gradient(135deg, rgba(99,102,241,0.12), rgba(139,92,246,0.08));
+    background: linear-gradient(135deg, var(--accent-soft), var(--accent-soft2));
     color: var(--accent);
     font-weight: 600;
-    box-shadow: 0 0 0 1px rgba(99,102,241,0.06);
+    box-shadow: 0 0 0 1px var(--accent-line);
   }
   .read-bar .settings-btn:hover {
-    background: linear-gradient(135deg, rgba(99,102,241,0.22), rgba(139,92,246,0.14));
+    background: linear-gradient(135deg, var(--accent-glow), var(--accent-soft));
     box-shadow: 0 8px 22px -10px var(--glow);
   }
 
@@ -851,7 +903,7 @@
   body.reading-mode .app { padding: 0; gap: 0; height: 100vh; }
   body.reading-mode .body { gap: 0; }
   body.reading-mode .reader-col { gap: 0; }
-  body.reading-mode .reader-wrap { border: none; border-radius: 0; box-shadow: none; background: var(--read-bg, var(--surface)); }
+  body.reading-mode .reader-wrap { border: none; border-radius: 0; box-shadow: none; background: var(--read-bg, var(--surface)); max-width: none; margin-inline: 0; }
   body.reading-mode .viewport { background: var(--read-bg, var(--surface)); }
   /* 阅读模式：行底色一律去掉（纯净视觉），但朗读行 / 手动选定行必须保留整行标记，
      否则「念到哪一行」只剩一条下划线可辨。 */
@@ -919,6 +971,233 @@
     .read-bar button { min-width: 44px; }
     .read-bar .swatches { gap: 5px; }
   }
+
+  /* ==================================================================
+     v1.30 美化层
+     统一收在文件末尾：CSS 同权重时靠源码顺序决胜，这样可以直接覆盖
+     前面那些带着大量勘误注释的旧规则，而不必去改动它们 —— 原规则的
+     行为约束（高度不变量 / 触控判据 / 折行测量口径）全部原样保留。
+     ① 键盘焦点环   ② 动效降级   ③ 顶栏分组   ④ 控件层级
+     ⑤ 面板质感     ⑥ 空态       ⑦ 滚动条     ⑧ 弹窗主按钮
+     ⑨ 状态栏       ⑩ 帮助卡片   ⑪ 窄屏适配   ⑫ color-mix 兜底
+     ================================================================== */
+
+  /* ---------- ① 键盘可达性：焦点环 ---------- */
+  /* 此前全站没有任何 :focus-visible 样式，Tab 走一遍控件只能靠浏览器
+     默认描边，在 10px 圆角按钮上几乎看不见。 */
+  :where(button, select, input:not([type=file]), textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  /* 这三处原本用 --glow（很淡的辉光）当焦点圈，改为同一套焦点环 */
+  .search:focus, .speed-box input:focus, .modal-body textarea:focus {
+    outline: 2px solid var(--focus-ring); outline-offset: 1px;
+  }
+  button:focus-visible, select:focus-visible { border-color: var(--accent); }
+  .seg button:focus-visible { outline-offset: -2px; }
+
+  /* ---------- ② 动效降级 ---------- */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+      scroll-behavior: auto !important;
+    }
+    button:hover, button:active, .list-item:hover, .feat-list li:hover { transform: none !important; }
+  }
+
+  /* ---------- ③ 顶栏：工具条分组 ---------- */
+  /* 分组只靠「组间距」表达，不画竖分隔线 —— 顶栏在窄一点的窗口会换行，
+     一旦某组落在新行首，竖线就会变成一条无来由的孤立竖杠。
+     组内间距 10px、组间靠顶栏的 column-gap 拉开，视觉上依然是四段。 */
+  .ctrl-group { display: inline-flex; align-items: center; gap: 10px; }
+  /* 组内间距沿用基础 .ctrl 的 8px（不重复声明 —— 同权重后置会把移动端
+     `@media (max-width:768px) .topbar .ctrl { gap:6px }` 悄悄推翻）。
+     组间 18px 只对桌面生效：窄屏 / 横屏各自收紧过 gap（v1.27 / v1.19），
+     无条件声明会让顶栏内容宽回到 1447px、多出一截横向滚动。 */
+  @media (min-width: 769px) and (min-height: 481px) {
+    .topbar { column-gap: 18px; }
+  }
+
+  /* ---------- ④ 控件层级：禁用态 / 悬停 ---------- */
+  /* 顶栏「导出结果」「朗读」初始就是 disabled，但它们是 .btn-ghost，
+     原先只有 .btn-icon:disabled 有样式 —— 这两个禁用按钮看上去完全可用。 */
+  button:disabled, select:disabled, input:disabled {
+    opacity: .42; cursor: not-allowed; filter: grayscale(.45);
+  }
+  button:disabled:hover { transform: none; box-shadow: none; }
+  /* 整排按钮逐个上浮 2px 太吵，收成 1px。
+     基础层那条是 `button:hover, select:hover`，只覆盖 button 会让同一排的
+     下拉框仍上浮 2px —— 悬停时控件高低不齐。两者一起收。 */
+  button:hover, select:hover { transform: translateY(-1px); }
+  .btn-primary:hover { transform: translateY(-1px); }
+
+  /* ---------- ⑤ 面板质感 ---------- */
+  .panel-head { letter-spacing: .2px; }
+  /* 标题色点：与面板内容对应（摘录用高亮琥珀，与正文高亮标记同色） */
+  .panel-head::before {
+    content: ''; width: 3px; height: 14px; border-radius: 2px;
+    background: var(--accent); flex: 0 0 auto; opacity: .9;
+  }
+  #searchPanel  .panel-head::before { background: var(--accent2); }
+  #tocPanel     .panel-head::before { background: color-mix(in srgb, var(--accent) 55%, var(--accent2)); }
+  #excerptPanel .panel-head::before { background: var(--hlx-mark); }
+  .panel-head .count {
+    font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px;
+    background: var(--surface-solid); border: 1px solid var(--border);
+    font-variant-numeric: tabular-nums;
+  }
+  .list-item { border-radius: 9px; }
+  .list-item:hover { transform: translateX(3px); }
+
+  /* ---------- ⑥ 空态 ---------- */
+  .empty-list { padding: 22px 14px; font-size: 12px; line-height: 1.75; }
+  .empty-list small { opacity: .75; }
+
+  /* ---------- ⑦ 滚动条统一 ---------- */
+  .list::-webkit-scrollbar, .viewport::-webkit-scrollbar { width: 10px; height: 10px; }
+  .list::-webkit-scrollbar-thumb, .viewport::-webkit-scrollbar-thumb { background: var(--accent-line); }
+  .list::-webkit-scrollbar-thumb:hover, .viewport::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--accent) 62%, transparent);
+  }
+
+  /* ---------- ⑧ 弹窗主按钮 ----------
+     根因已在基础层根治：`.modal-foot > button` 改用 :not(.btn-primary)，
+     主按钮不再被 transparent 压掉渐变底。这里只留一点悬停亮度反馈。 */
+  .modal-foot > button.btn-primary:hover { filter: brightness(1.06); }
+
+  /* ---------- ⑨ 状态栏：编码收成一个视觉单元 ---------- */
+  .statusbar .enc-det { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .statusbar .enc-det b { color: var(--text); font-weight: 600; }
+
+  /* ---------- ⑩ 开始页帮助卡片：重排为可扫读版式 ---------- */
+  .help-card {
+    max-width: 900px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+    gap: 16px 26px; align-content: start;
+  }
+  /* 页头 / 简介 / 功能总览 / 快捷键 / 基本操作 / 提示条 —— 全部通栏。
+     早先让「快捷键」与「基本操作」各占半栏，但快捷键网格的键位列是 auto 宽度，
+     半栏下说明列被压到 13px（一个字宽），文字竖排并溢出到隔壁栏。
+     通栏后说明列拿到 ~164px，键位与说明都完整。 */
+  .help-card > .help-header,
+  /* 页头 / 简介 / 功能总览 / 快捷键 / 基本操作 / 提示条 —— 全部通栏。
+     早先让「快捷键」与「基本操作」各占半栏，但快捷键网格的键位列是 auto 宽度，
+     半栏下说明列被压到 13px（一个字宽），文字竖排并溢出到隔壁栏。
+     通栏后说明列拿到 ~164px，键位与说明都完整。
+
+     原先这里写的是 :nth-of-type(2)…(5) 逐个列举，第 1 段（项目简介）反被漏掉、
+     不满栏；而 auto-fit 栅格里不合适列举段号 —— 少一段就静默错位，多一段又
+     漏掉新的。改为「凡是 .help-section 一律通栏」，与段数解耦。 */
+  .help-card > .help-section,
+  .help-card > .help-tip { grid-column: 1 / -1; }
+  .help-head { min-width: 0; }
+  .help-sub { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+  .help-lede { font-size: 13.5px; line-height: 1.85; color: var(--text); }
+  .help-section h3 {
+    font-size: 12.5px; letter-spacing: .6px; color: var(--accent);
+    padding-bottom: 8px; margin: 0 0 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .help-section h3 .hs-ico { font-size: 14px; }
+  /* 功能清单：每条一张小卡 */
+  .feat-list {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(262px, 1fr));
+    gap: 10px; padding-left: 0; margin: 0;
+    list-style: none;            /* 卡片自带底色，列表符号会漏到卡片外侧 */
+    align-items: start;          /* 卡片按内容取高，不被同行最高的那张撑成空格 */
+  }
+  .feat-list li {
+    margin: 0; padding: 11px 13px; border-radius: 10px;
+    background: var(--surface-solid); border: 1px solid var(--border);
+    font-size: 12.5px; line-height: 1.68; color: var(--muted);
+    transition: transform .2s var(--ease), border-color .2s var(--ease), box-shadow .2s var(--ease);
+  }
+  .feat-list li:hover {
+    transform: translateY(-2px); border-color: var(--accent-line);
+    box-shadow: 0 10px 24px -18px var(--glow);
+  }
+  .feat-list li strong {
+    color: var(--text); font-weight: 700;
+  }
+  /* 步骤清单：正文弱化、关键词提亮；宽屏分两栏，读起来不至于一行太长 */
+  .step-list { padding-left: 17px; margin: 0; column-count: 2; column-gap: 30px; }
+  .step-list li { margin-bottom: 7px; font-size: 12.5px; line-height: 1.75; color: var(--muted); break-inside: avoid; }
+  .step-list li strong { color: var(--text); font-weight: 600; }
+  /* 快捷键：宽屏下三组并排（键位列 auto、说明列 1fr，通栏时说明列约 164px） */
+  .help-grid { grid-template-columns: repeat(3, auto minmax(0, 1fr)); gap: 8px 18px; }
+  .help-grid .act { min-width: 0; }
+  .help-tip {
+    border-left: 3px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 6%, var(--surface-solid));
+  }
+  .help-version { letter-spacing: .4px; }
+
+  /* 中档宽度（769–1080px）：帮助卡被侧栏挤到 600px 上下时，三组并排只剩
+     约 100px 说明列 —— 键位说明开始竖排、换行密集。降到两列，每组约 200px，
+     刚好放下「按键 + 一句说明」；再窄就归 ⑩ 的一列档。 */
+  @media (min-width: 769px) and (max-width: 1080px) {
+    .help-grid { grid-template-columns: repeat(2, auto minmax(0, 1fr)); }
+  }
+
+  /* ---------- ⑪ 窄屏适配（跟随既有 768px / 640px 断点） ---------- */
+  @media (max-width: 768px) {
+    .help-card { grid-template-columns: 1fr; gap: 14px; }
+    .help-grid { grid-template-columns: auto minmax(0, 1fr); }
+    .step-list { column-count: 1; }
+  }
+  @media (max-width: 640px) {
+    .feat-list { grid-template-columns: 1fr; }
+  }
+  /* 窄屏：行号列的左内边距收窄 —— 行号右对齐，数字因此更贴近正文，
+     行号**列宽**（gutter）保持不变，折行宽度与分页计算不受影响。 */
+  @media (max-width: 768px) {
+    #content .ln { padding-left: 8px; padding-right: 8px; }
+  }
+  /* ==================================================================
+     ⑫ color-mix() 兜底（旧内核）
+     ------------------------------------------------------------------
+     color-mix() 自 Chromium 111 / Safari 16.2 起才可用。旧内核（学校机房
+     的老 Chrome、低版本安卓 WebView）不是「取近似值」，而是把整条声明
+     判为无效并丢弃 —— 后果是列表选中态既没底色也没描边、键盘焦点环
+     完全看不见、朗读/摘录标记底色消失，属于可用性缺陷而非美观问题。
+
+     这里不动主体（现代内核继续走 color-mix），只为不支持的内核补静态值。
+     覆盖：主题派生色 7 个（三套主题各一份）+ 直接使用者。
+     未覆盖：弹窗外壳底、排版只读框、滚动条 hover、标题渐变等纯装饰，
+     失效只是不够精致，不影响任何操作。
+     ================================================================== */
+  @supports not (color: color-mix(in srgb, red 10%, transparent)) {
+    :root {
+      --accent-soft:  rgba(99, 102, 241, .15);
+      --accent-soft2: rgba(139, 92, 246, .15);
+      --accent-line:  rgba(99, 102, 241, .45);
+      --accent-glow:  rgba(99, 102, 241, .28);
+      --focus-ring:   rgba(99, 102, 241, .72);
+      --spk-fill:     rgba(99, 102, 241, .20);
+      --anc-fill:     rgba(139, 92, 246, .12);
+    }
+    html[data-theme="light"] {
+      --accent-soft:  rgba(193, 120, 23, .15);
+      --accent-soft2: rgba(217, 154, 78, .15);
+      --accent-line:  rgba(193, 120, 23, .45);
+      --accent-glow:  rgba(193, 120, 23, .28);
+      --focus-ring:   rgba(193, 120, 23, .72);
+      --spk-fill:     rgba(193, 120, 23, .20);
+      --anc-fill:     rgba(217, 154, 78, .12);
+    }
+    html[data-theme="dark"] {
+      --accent-soft:  rgba(127, 179, 211, .15);
+      --accent-soft2: rgba(155, 143, 214, .15);
+      --accent-line:  rgba(127, 179, 211, .45);
+      --accent-glow:  rgba(127, 179, 211, .28);
+      --focus-ring:   rgba(127, 179, 211, .72);
+      --spk-fill:     rgba(127, 179, 211, .20);
+      --anc-fill:     rgba(155, 143, 214, .12);
+    }
+    #tocPanel .panel-head::before { background: rgba(139, 92, 246, .8); }
+  }
 </style>
 </head>
 <body>
@@ -930,71 +1209,87 @@
         <span>TXT 阅读器 <small>· 项目 / 搜索 / 翻页</small></span>
       </div>
 
-      <div class="ctrl">
-        <button class="btn-ghost" id="sideToggle" title="折叠 / 展开侧栏">☰</button>
-      </div>
-      <div class="ctrl">
-        <button class="btn-primary" id="openBtn">📂 打开文件</button>
-        <input accept=".txt,text/plain" id="fileInput" multiple type="file">
-      </div>
-      <div class="ctrl">
-        <button class="btn-ghost" id="openFolderBtn">📁 打开文件夹</button>
-        <input accept=".txt,text/plain" directory id="folderInput" multiple type="file" webkitdirectory>
-      </div>
-
-      <div class="ctrl">
-        <label>编码</label>
-        <select id="encSelect" title="手动切换编码（自动检测后可在此覆盖）">
-          <option value="gbk">GBK</option>
-          <option value="big5">Big5</option>
-          <option value="utf-8">UTF-8</option>
-        </select>
-      </div>
-      <div class="ctrl">
-        <label>换行</label>
-        <div class="seg" id="wrapSeg">
-          <button class="active" data-wrap="1">自动</button>
-          <button data-wrap="0">不换行</button>
-        </div>
-      </div>
-      <div class="ctrl">
-        <label>字号</label>
-        <select id="fontSelect">
-          <option value="14">14px</option>
-          <option value="16">16px</option>
-          <option value="18">18px</option>
-          <option value="20">20px</option>
-          <option selected value="24">24px</option>
-          <option value="28">28px</option>
-          <option value="32">32px</option>
-          <option value="36">36px</option>
-        </select>
-      </div>
-      <div class="ctrl">
-        <label>主题</label>
-        <div aria-label="主题切换" class="seg" id="themeSeg" role="group">
-          <button aria-label="明亮护眼主题" data-theme="light" title="明亮护眼 · 暖纸感减蓝光">☀ 亮</button>
-          <button aria-label="暗色护眼主题" data-theme="dark" title="暗色护眼 · 非纯黑柔对比">🌙 暗</button>
-          <button aria-label="跟随系统" data-theme="system" title="跟随系统">⚙ 系统</button>
+      <!-- 顶栏按「导航 / 文件 / 显示 / 主题 / 操作」分组，组间只靠间距拉开。
+           不画竖分隔线：顶栏在窄窗口会换行，某组落在新行首时竖线会变成一条
+           无来由的孤立竖杠（v1.30 移除）。分组只是视觉组织，不改变任何控件的
+           id 与行为。 -->
+      <div class="ctrl-group">
+        <div class="ctrl">
+          <button aria-label="折叠 / 展开侧栏" class="btn-ghost" id="sideToggle" title="折叠 / 展开侧栏">☰</button>
         </div>
       </div>
 
-      <div class="ctrl">
-        <button class="btn-ghost" id="readModeBtn" title="进入纯净阅读模式 (R)">📖 纯净阅读</button>
+      <div class="ctrl-group">
+        <div class="ctrl">
+          <button class="btn-primary" id="openBtn">📂 打开文件</button>
+          <input accept=".txt,text/plain" id="fileInput" multiple type="file">
+        </div>
+        <div class="ctrl">
+          <button class="btn-ghost" id="openFolderBtn">📁 打开文件夹</button>
+          <input accept=".txt,text/plain" directory id="folderInput" multiple type="file" webkitdirectory>
+        </div>
       </div>
-      <div class="ctrl">
-        <button class="btn-ghost" id="simpleLayoutBtn" title="简单排版 · 按句分段">✒ 简单排版</button>
+
+      <div class="ctrl-group">
+        <div class="ctrl">
+          <label>编码</label>
+          <select id="encSelect" title="手动切换编码（自动检测后可在此覆盖）">
+            <option value="gbk">GBK</option>
+            <option value="big5">Big5</option>
+            <option value="utf-8">UTF-8</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label>换行</label>
+          <div class="seg" id="wrapSeg">
+            <button class="active" data-wrap="1">自动</button>
+            <button data-wrap="0">不换行</button>
+          </div>
+        </div>
+        <div class="ctrl">
+          <label>字号</label>
+          <select id="fontSelect">
+            <option value="14">14px</option>
+            <option value="16">16px</option>
+            <option value="18">18px</option>
+            <option value="20">20px</option>
+            <option selected value="24">24px</option>
+            <option value="28">28px</option>
+            <option value="32">32px</option>
+            <option value="36">36px</option>
+          </select>
+        </div>
       </div>
-      <div class="ctrl">
-        <button aria-pressed="true" class="btn-ghost active" id="layoutToggleBtn" title="正文按句分段排版（与「简单排版」同一规则，点击切换原样/排版）">✒ 正文排版</button>
+
+      <div class="ctrl-group">
+        <div class="ctrl">
+          <label>主题</label>
+          <div aria-label="主题切换" class="seg" id="themeSeg" role="group">
+            <button aria-label="明亮护眼主题" data-theme="light" title="明亮护眼 · 暖纸感减蓝光">☀ 亮</button>
+            <button aria-label="暗色护眼主题" data-theme="dark" title="暗色护眼 · 非纯黑柔对比">🌙 暗</button>
+            <button aria-label="跟随系统" data-theme="system" title="跟随系统">⚙ 系统</button>
+          </div>
+        </div>
       </div>
-      <!-- v1.16：导出前置到朗读之前 —— 「排版 → 导出」是同一条文字加工与输出链，
-           朗读是听书分支（点击即进纯净模式、顶栏被隐藏），单独收在末尾避免夹断前者。 -->
-      <div class="ctrl">
-        <button class="btn-ghost" disabled id="exportBtn" title="导出当前排版结果为 TXT 文件">⤓ 导出结果</button>
-      </div>
-      <div class="ctrl">
-        <button class="btn-ghost" disabled id="speakBtn" title="从当前位置开始朗读（TTS）">🔊 朗读</button>
+
+      <div class="ctrl-group">
+        <div class="ctrl">
+          <button class="btn-ghost" id="readModeBtn" title="进入纯净阅读模式 (R)">📖 纯净阅读</button>
+        </div>
+        <div class="ctrl">
+          <button class="btn-ghost" id="simpleLayoutBtn" title="简单排版 · 按句分段（弹窗版，结果可直接编辑）">✎ 简单排版</button>
+        </div>
+        <div class="ctrl">
+          <button aria-pressed="true" class="btn-ghost active" id="layoutToggleBtn" title="正文按句分段排版（与「简单排版」同一规则，点击切换原样/排版）">¶ 正文排版</button>
+        </div>
+        <!-- v1.16：导出前置到朗读之前 —— 「排版 → 导出」是同一条文字加工与输出链，
+             朗读是听书分支（点击即进纯净模式、顶栏被隐藏），单独收在末尾避免夹断前者。 -->
+        <div class="ctrl">
+          <button class="btn-ghost" disabled id="exportBtn" title="导出当前排版结果为 TXT 文件">⤓ 导出结果</button>
+        </div>
+        <div class="ctrl">
+          <button class="btn-ghost" disabled id="speakBtn" title="从当前位置开始朗读（TTS）">🔊 朗读</button>
+        </div>
       </div>
     </header>
 
@@ -1003,7 +1298,7 @@
       <!-- 侧栏 -->
       <aside class="sidebar" id="sidebar">
         <section class="panel" id="filePanel">
-          <div class="panel-head">
+          <div aria-label="文件列表面板：单击独占，再单击还原" class="panel-head" role="button" tabindex="0">
             <button class="chev" data-target="filePanel">▾</button>
             <span>文件列表</span>
             <div class="panel-actions">
@@ -1018,7 +1313,7 @@
         </section>
 
         <section class="panel" id="searchPanel">
-          <div class="panel-head">
+          <div aria-label="搜索定位面板：单击独占，再单击还原" class="panel-head" role="button" tabindex="0">
             <button class="chev" data-target="searchPanel">▾</button>
             <span>搜索定位</span>
             <span class="count" id="searchCount">0</span>
@@ -1037,18 +1332,18 @@
         </section>
 
         <section class="panel" id="tocPanel">
-          <div class="panel-head">
+          <div aria-label="目录面板：单击独占，再单击还原" class="panel-head" role="button" tabindex="0">
             <button class="chev" data-target="tocPanel">▾</button>
             <span>目录</span>
             <span class="count" id="tocCount">0</span>
           </div>
           <div class="panel-body">
-            <div class="list" id="tocList"></div>
+            <div class="list" id="tocList"><div class="empty-list">尚未载入文件</div></div>
           </div>
         </section>
 
         <section class="panel" id="excerptPanel">
-          <div class="panel-head">
+          <div aria-label="摘录面板：单击独占，再单击还原" class="panel-head" role="button" tabindex="0">
             <button class="chev" data-target="excerptPanel">▾</button>
             <span>摘录</span>
             <div class="panel-actions">
@@ -1059,7 +1354,7 @@
             <span class="count" id="exCount">0</span>
           </div>
           <div class="panel-body">
-            <div class="list" id="exList"></div>
+            <div class="list" id="exList"><div class="empty-list">尚未载入文件</div></div>
           </div>
         </section>
       </aside>
@@ -1078,25 +1373,28 @@
           <div class="empty" id="empty">
             <div class="help-card">
               <div class="help-header">
-                <div class="help-icon">📄</div>
-                <div class="help-title">TXT 阅读器</div>
-                <div class="help-version">v1.29</div>
+                <div class="help-icon">📖</div>
+                <div class="help-head">
+                  <div class="help-title">TXT 阅读器</div>
+                  <div class="help-sub">浏览器端中文长文本阅读工具 · 项目 / 搜索 / 翻页</div>
+                </div>
+                <div class="help-version">v1.30</div>
               </div>
 
               <div class="help-section">
-                <h3>📌 项目简介</h3>
-                <p>一款浏览器端的 TXT 阅读工具，专为中文小说、日志、剧本等长文本设计。支持 GBK / Big5 / UTF-8 自动识别，按真实显示行分页，提供通配符搜索、按句分段排版、可拖动换行标尺、纯净阅读模式、护眼主题与快捷键操作，让阅读回归沉浸。</p>
+                <h3><span class="hs-ico">📌</span>项目简介</h3>
+                <p class="help-lede">一款浏览器端的 TXT 阅读工具，专为中文小说、日志、剧本等长文本设计。支持 GBK / Big5 / UTF-8 自动识别，按真实显示行分页，提供通配符搜索、按句分段排版、可拖动换行标尺、纯净阅读模式、护眼主题与快捷键操作，让阅读回归沉浸。</p>
               </div>
 
               <div class="help-section">
-                <h3>✨ 主要功能</h3>
-                <ul>
+                <h3><span class="hs-ico">✨</span>主要功能</h3>
+                <ul class="feat-list">
                   <li><strong>自动编码识别</strong>：智能检测 GBK / Big5 / UTF-8，也可手动切换。</li>
                   <li><strong>真实显示行分页</strong>：按实际折行后的视觉行计算页码，翻页精准。</li>
                   <li><strong>阅读进度</strong>：底栏页码右侧实时显示百分比 —— 已读行数取「视口底部可见行」、总行数取视觉行总数，整数向下取整，滚到底为 100%；未载入文件或全文 0 行时显示「—」。</li>
                   <li><strong>翻页末行标记</strong>：每次翻页在上一页最后一行下方画一条下划线（该行落在新页第 2 行），标出上次读到的位置；全局只保留一条，重排 / 换文件时清除。</li>
                   <li><strong>通配符搜索定位</strong>：<code>*</code> 匹配任意长度、<code>?</code> 匹配单字符；支持循环跳转、正文内联高亮、第 X/N 个匹配。</li>
-                  <li><strong>简单排版 · 按句分段</strong>：主窗口正文与「✒ 简单排版」弹窗共用同一规则——每句一段、段间空行、连续短对话合并不空行；逗号等非句末标点后的换行自动合并；破折号 —— / 省略号 …… 连排作强制分段。<strong>排版结果框可直接编辑</strong>，手动改过之后自动排版暂停，避免改动被冲掉。</li>
+                  <li><strong>简单排版 · 按句分段</strong>：主窗口正文与「✎ 简单排版」弹窗共用同一规则——每句一段、段间空行、连续短对话合并不空行；逗号等非句末标点后的换行自动合并；破折号 —— / 省略号 …… 连排作强制分段。<strong>排版结果框可直接编辑</strong>，手动改过之后自动排版暂停，避免改动被冲掉。</li>
                   <li><strong>导出 / 保存</strong>：主窗口「⤓ 导出结果」与弹窗「保存为 TXT」支持把排版结果存为文件；浏览器支持时可直接覆盖原文件（需确认），不支持时自动降级为下载，绝不出现"点了没反应"。</li>
                   <li><strong>连续标点组合处理</strong>：<code>！！</code> <code>？！</code> <code>。。</code> 等连排／混排视为一个句末边界，原样保留不折叠；句末标点后的收尾引号括号（<code>！”</code> <code>。</code> <code>……”</code>）归入前一句，不会另起一行或被切到下一句首。</li>
                   <li><strong>章节目录</strong>：侧栏「目录」面板自动识别章节标题（第X章/回/节/卷/部/篇/集/讲、楔子/序章/前言/后记等），单击跳转；节级标题缩进显示。排版开 / 关两种视图均可用。<strong>双击正文任意行</strong>可定位并高亮该行所属章节，正文引用其它章名不会跳错。</li>
@@ -1112,7 +1410,7 @@
               </div>
 
               <div class="help-section">
-                <h3>⌨ 快捷键</h3>
+                <h3><span class="hs-ico">⌨</span>快捷键</h3>
                 <div class="help-grid">
                   <div class="key"><span class="help-kbd">PageUp</span></div><div class="act">上一页</div>
                   <div class="key"><span class="help-kbd">PageDown</span></div><div class="act">下一页</div>
@@ -1129,12 +1427,12 @@
               </div>
 
               <div class="help-section">
-                <h3>🚀 基本操作</h3>
-                <ul>
+                <h3><span class="hs-ico">🚀</span>基本操作</h3>
+                <ul class="step-list">
                   <li>点击顶栏「<strong>打开文件</strong>」或「<strong>打开文件夹</strong>」载入 TXT。</li>
                   <li>在左侧「文件列表」切换文件；「搜索定位」与文件搜索均支持 <code>*</code> / <code>?</code> 通配符。</li>
-                  <li>在顶栏可调整编码、换行、字号（14–36px）、主题；点「✒ 正文排版」切换正文按句分段。</li>
-                  <li>「✒ 简单排版」弹窗可粘贴大段文字实时按句分段，<strong>结果框可直接修改</strong>（改过之后自动排版暂停，底栏会浮现「重新排版」可覆盖），再复制或保存为 TXT；所有操作按钮统一收在弹窗底部一排。</li>
+                  <li>在顶栏可调整编码、换行、字号（14–36px）、主题；点「¶ 正文排版」切换正文按句分段。</li>
+                  <li>「✎ 简单排版」弹窗可粘贴大段文字实时按句分段，<strong>结果框可直接修改</strong>（改过之后自动排版暂停，底栏会浮现「重新排版」可覆盖），再复制或保存为 TXT；所有操作按钮统一收在弹窗底部一排。</li>
                   <li>拖动正文顶端<strong>标尺</strong>设定换行边界（松开生效），双击恢复自动。</li>
                   <li>点击「📖 纯净阅读」进入沉浸模式，可调整字号、字体、页面宽度与背景色，按 R 或 Esc 退出。</li>
                   <li><strong>双击正文</strong>：定位到该行所属章节，左侧目录自动展开并高亮；再双击别处即切换，点击目录项跳转时高亮取消。</li>
@@ -1154,7 +1452,7 @@
       <!-- 简单排版弹窗：按句分段 -->
       <div class="modal-mask" hidden id="slMask">
         <div aria-label="简单排版" aria-modal="true" class="modal-card" id="slCard" role="dialog">
-          <div class="modal-head">✒ 简单排版 · 按句分段<span aria-label="关闭" class="modal-x" id="slClose" role="button" title="关闭">✕</span></div>
+          <div class="modal-head">✎ 简单排版 · 按句分段<span aria-label="关闭" class="modal-x" id="slClose" role="button" title="关闭">✕</span></div>
           <div class="modal-body">
             <label for="slInput">原文（大段连续文字）</label>
             <textarea id="slInput" placeholder="粘贴或输入大段连续文字，输入即实时按句分段…"></textarea>
@@ -1197,8 +1495,13 @@
       <span aria-hidden="true" class="fdivider"></span>
       <div class="fileinfo">
         <div class="item">文件：<b id="stFile">—</b></div>
-        <div class="item">检测编码：<span class="chip"><span class="pulse"></span><b id="stDetect">—</b></span></div>
-        <div class="item">当前编码：<b id="stCurrent">—</b></div>
+        <!-- 编码：主 chip 显示「当前生效」的编码，紧随其后的小字是「自动检测到」的编码。
+             手动改过编码时两者不同，这样既省一行也不丢信息。 -->
+        <div class="item">
+          编码
+          <span class="chip"><span class="pulse"></span><b id="stCurrent">—</b></span>
+          <span class="enc-det" hidden id="encDetWrap" title="自动检测到的编码">自动 <b id="stDetect">—</b></span>
+        </div>
         <div class="item" hidden>行数：<b id="stLines">0</b></div>
         <div class="item" hidden>字符：<b id="stChars">0</b></div>
       </div>
@@ -1274,6 +1577,9 @@
 (function () {
   /* ---------- DOM ---------- */
   const $ = (id) => document.getElementById(id);
+  // 动效降级：系统开启「减少动态效果」时，程序化平滑滚动改为瞬时跳转
+  const reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const scrollBehavior = () => (reduceMotion && reduceMotion.matches) ? 'auto' : 'smooth';
   const app        = $('app');
   const viewport   = $('viewport');
   const spacer     = $('spacer');
@@ -1309,6 +1615,7 @@
 
   const stFile    = $('stFile');
   const stDetect  = $('stDetect');
+  const encDetWrap = $('encDetWrap');   // 「自动检测」小字：无文件时整块隐藏
   const stCurrent = $('stCurrent');
   const stLines   = $('stLines');
   const stChars   = $('stChars');
@@ -1478,7 +1785,16 @@
   }
   function detectEncoding(bytes) {
     const sample = bytes.subarray(0, Math.min(bytes.length, 65536));
-    try { const u8 = new TextDecoder('utf-8', { fatal: true }).decode(sample); if (/[^\x00-\x7F]/.test(u8)) return 'utf-8'; } catch (e) {}
+    /* 采样是**按字节硬截断**的，第 65536 字节经常切在一个 3 字节汉字中间。
+       原先用 `fatal: true` 整段解码，末尾这个残缺序列会直接抛错 —— 于是
+       「整份文件是不是 UTF-8」这个判断被「最后半个字是不是完整」决定了：
+       实测 877KB 的中文 UTF-8 样本被判成 GBK，正文全乱码（v1.30 修复）。
+       stream: true 表示「后面还有数据」，允许末尾不完整序列，但对中间任何
+       真正非法的字节仍然抛错 —— UTF-8 判定依旧严格，只是不再被截断位置左右。 */
+    try {
+      const u8 = new TextDecoder('utf-8', { fatal: true }).decode(sample, { stream: true });
+      if (/[^\x00-\x7F]/.test(u8)) return 'utf-8';
+    } catch (e) {}
     const g = scoreText(decodeBytes(sample, 'gbk') || '');
     const b = scoreText(decodeBytes(sample, 'big5') || '');
     if (g.errors < b.errors) return 'gbk';
@@ -3199,7 +3515,7 @@
     // 避免旧位置线落在完全无关的页面上；翻页路径由 turnPage 显式保留。
     if (!keepEndMark) pageEndMark = -1;
     isScrolling = true;
-    viewport.scrollTo({ top: visualTop(pages[p - 1]), behavior: 'smooth' });
+    viewport.scrollTo({ top: visualTop(pages[p - 1]), behavior: scrollBehavior() });
     clearTimeout(scrollDoneTimer);
     // 动画兜底：约 420ms 后释放锁，之后手动滚动/页码反查恢复正常
     scrollDoneTimer = setTimeout(() => { isScrolling = false; }, 420);
@@ -3309,6 +3625,7 @@
     encSelect.value = state.detected;
     stFile.textContent = f.name;
     stDetect.textContent = state.detected.toUpperCase();
+    if (encDetWrap) encDetWrap.hidden = false;
     stopAuto();
     navPage = 1; isScrolling = false;
     content.style.opacity = '0';
@@ -3367,6 +3684,7 @@
     pageEndMark = -1;
     stFile.textContent = '—';
     stDetect.textContent = '—';
+    if (encDetWrap) encDetWrap.hidden = true;
     stCurrent.textContent = '—';
     stLines.textContent = '0';
     stChars.textContent = '0';
@@ -3901,7 +4219,7 @@
     if (activeItem) activeItem.scrollIntoView({ block: 'nearest' });
     updateMatchInfo();
     resetAutoTimer();   // 手动跳转重置自动翻页计时
-    viewport.scrollTo({ top: visualTop(visualRow), behavior: 'smooth' });
+    viewport.scrollTo({ top: visualTop(visualRow), behavior: scrollBehavior() });
     render();           // 立即重渲染，正文内联高亮在滚动到位后即时呈现
   }
   // 逻辑行字符位置 -> 当前布局下对应的视觉行索引
@@ -4166,12 +4484,21 @@
     soloPanel = panel || null;
   }
   document.querySelectorAll('.panel-head').forEach((head) => {
-    head.addEventListener('click', (e) => {
+    // 标题栏是「单击独占 / 再单击还原」的唯一入口，键盘也得能到：
+    // role="button" + tabindex 已在 HTML 上，这里补 Enter / Space 激活。
+    const activate = (e) => {
       if (!e.target || !e.target.closest) return;
       if (e.target.closest('button')) return;         // 折叠箭头 / 面板操作按钮照旧
       const panel = head.closest('.panel');
       if (!panel) return;
       setSolo(soloPanel === panel ? null : panel);    // 单击已独占栏 → 还原；单击其他栏 → 切换独占
+    };
+    head.addEventListener('click', activate);
+    head.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+      if (e.target !== head) return;                  // 焦点在内层按钮上时交给按钮自己处理
+      e.preventDefault();                             // 空格默认会滚一屏
+      activate(e);
     });
   });
 
