@@ -172,8 +172,9 @@
   /* 侧栏（文件 / 章节） */
   .sidebar {
     flex: 0 0 276px; width: 276px; display: flex; flex-direction: column; gap: 12px;
-    min-height: 0; overflow: hidden;
+    min-height: 0; overflow-y: auto; overflow-x: hidden;
     transition: width .35s var(--ease), opacity .3s var(--ease), margin .35s var(--ease), flex-basis .35s var(--ease);
+    scrollbar-width: thin;
   }
   .app.sidebar-collapsed .sidebar { width: 0; flex-basis: 0; opacity: 0; margin-left: -14px; }
 
@@ -185,14 +186,30 @@
     box-shadow: 0 14px 44px -28px var(--glow);
     transition: background-color .4s var(--ease), border-color .4s var(--ease);
   }
+  /* 折叠面板收成单行标题条（不再占一份空白高度） */
+  .panel.collapsed { flex: 0 0 auto; }
+  /* 桌面多面板并存：仅「展开且非独占」的主面板保底高度，避免文件 / 收藏列表被压没；
+     折叠或独占（非 soloed 栏）时一律 min-height:0 收成标题条，与目录 / 摘录一致。
+     注意不能写 #filePanel 这种高特异性裸规则，否则会盖过 solo-mode / 移动端的 min-height:0。 */
+  @media (min-width: 769px) {
+    .sidebar:not(.solo-mode) > .panel:not(.collapsed) { min-height: 136px; }
+    .sidebar:not(.solo-mode) > .panel:not(.collapsed)#filePanel,
+    .sidebar:not(.solo-mode) > .panel:not(.collapsed)#favPanel { min-height: 172px; }
+  }
   .panel-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 13px; cursor: pointer; user-select: none; -webkit-user-select: none; }
   .panel-head .chev { padding: 2px 7px; font-size: 12px; line-height: 1; }
   .panel-head .count { margin-left: auto; color: var(--muted); font-weight: 500; font-size: 12px; }
+  /* 文件列表收起 / 被独占隐藏时，标题条上显示当前打开的文件名 */
+  .panel-hint { display: none; font-size: 11px; font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; max-width: 46%; }
+  .panel.collapsed .panel-hint, .sidebar.solo-mode .panel:not(.soloed) .panel-hint { display: block; }
+  /* 收藏栏收起时隐藏排序下拉，只保留「收藏 + 数量」 */
+  #favPanel.collapsed .panel-actions, .sidebar.solo-mode #favPanel:not(.soloed) .panel-actions { display: none; }
+  #favPanel.collapsed .panel-head .count, .sidebar.solo-mode #favPanel:not(.soloed) .panel-head .count { margin-left: auto; }
   .panel-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
   .panel.collapsed .panel-body { display: none; }
   .panel.collapsed .chev { transform: rotate(-90deg); }
   /* 面板独占（v1.23）：单击标题栏 → 该栏铺满其余空间、其余栏最小化为标题条；再单击该栏标题栏还原 */
-  .sidebar.solo-mode .panel { flex: 0 0 auto; }
+  .sidebar.solo-mode .panel { flex: 0 0 auto; min-height: 0; }
   .sidebar.solo-mode .panel:not(.soloed) .panel-body { display: none; }
   .sidebar.solo-mode .panel:not(.soloed) .chev { transform: rotate(-90deg); }
   .sidebar.solo-mode .panel.soloed { flex: 1 1 0; min-height: 0; }
@@ -227,6 +244,21 @@
   .li-name { font-size: 13px; font-weight: 600; }
   .li-path { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .empty-list { padding: 18px 12px; color: var(--muted); font-size: 12px; text-align: center; line-height: 1.6; }
+
+  /* 文件收藏：列表项星标按钮 / 收藏面板 */
+  .li-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .li-top .li-name { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fav-btn { flex: 0 0 auto; border: none; background: transparent; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 2px 5px; border-radius: 6px; transition: color .15s, background-color .15s, transform .15s var(--ease); }
+  .fav-btn:hover { background: var(--row-hover); color: #f59e0b; transform: scale(1.12); }
+  .fav-btn.on { color: #f59e0b; }
+  .fav-del { flex: 0 0 auto; border: none; background: transparent; color: var(--muted); cursor: pointer; font-size: 12px; line-height: 1; padding: 3px 6px; border-radius: 6px; transition: color .15s, background-color .15s; }
+  .fav-del:hover { background: var(--row-hover); color: #e5484d; transform: none; box-shadow: none; }
+  .fav-time { font-size: 11px; color: var(--muted); opacity: .85; }
+  .fav-empty { line-height: 1.8; }
+  .fav-empty span { font-size: 11px; opacity: .8; }
+  .fav-sort { margin: 0; padding: 3px 26px 3px 8px; border-radius: 7px; border: 1px solid var(--border); background-color: var(--surface-solid); color: var(--text); font-size: 12px; cursor: pointer; }
+  #favPanel .panel-head .panel-actions { margin-left: auto; }
+  #favPanel .panel-head .count { margin-left: 4px; }
 
   /* 正文内当前匹配高亮 */
   .tx mark.kw, mark.kw {
@@ -613,7 +645,7 @@
       left: calc(-1 * (min(340px, calc(100vw - 24px)) + 24px));
       margin-left: 0; opacity: 0; width: min(340px, calc(100vw - 24px));
     }
-    .sidebar > .panel { flex: 0 0 auto; }
+    .sidebar > .panel { flex: 0 0 auto; min-height: 0; }
     /* 抽屉里 .panel 是 flex:0 0 auto（高度看内容），而 .panel-body 是 flex:1 1 0
        + min-height:0 —— 在 auto 高度的父级里两者互相等对方定高，浏览器只能算 0：
        展开抽屉后四栏只剩标题条，文件列表 / 搜索结果 / 目录 / 摘录全看不见
@@ -656,6 +688,7 @@
     .modal-foot > button, .modal-head .modal-x, .search-btn {
       min-height: 44px;
     }
+    .fav-btn, .fav-del { min-width: 44px; min-height: 44px; }
     input[type=range] { min-height: 44px; }
     /* 面板标题栏的操作按钮（复制 / 导出 / 清除）原先只有 22–30px 宽 */
     .panel-actions button { min-width: 44px; }
@@ -1220,6 +1253,8 @@
           <button aria-label="折叠 / 展开侧栏" class="btn-ghost" id="sideToggle" title="折叠 / 展开侧栏">☰</button>
         </div>
       </div>
+        </div>
+      </div>
 
       <div class="ctrl-group">
         <div class="ctrl">
@@ -1229,6 +1264,9 @@
         <div class="ctrl">
           <button class="btn-ghost" id="openFolderBtn">📁 打开文件夹</button>
           <input accept=".txt,text/plain" directory id="folderInput" multiple type="file" webkitdirectory>
+        </div>
+        <div class="ctrl">
+          <button aria-pressed="false" class="btn-ghost" id="soloToggleBtn" title="侧边栏独占当前面板 / 恢复正常">▣ 独占侧栏</button>
         </div>
       </div>
 
@@ -1303,6 +1341,7 @@
           <div aria-label="文件列表面板：单击独占，再单击还原" class="panel-head" role="button" tabindex="0">
             <button class="chev" data-target="filePanel">▾</button>
             <span>文件列表</span>
+            <span class="panel-hint" id="fileCurrentHint"></span>
             <div class="panel-actions">
               <button id="clearFilesBtn" title="关闭所有文件">✕</button>
             </div>
@@ -1311,6 +1350,23 @@
           <div class="panel-body">
             <input class="search" id="fileSearch" placeholder="搜索文件…">
             <div class="list" id="fileList"></div>
+          </div>
+        </section>
+
+        <section class="panel" id="favPanel">
+          <div aria-label="收藏面板：单击独占，再单击还原" class="panel-head" role="button" tabindex="0">
+            <button class="chev" data-target="favPanel">▾</button>
+            <span>收藏</span>
+            <div class="panel-actions">
+              <select class="fav-sort" id="favSort" title="收藏列表排序方式">
+                <option value="time">收藏时间（新→旧）</option>
+                <option value="name">名称（A→Z）</option>
+              </select>
+            </div>
+            <span class="count" id="favCount">0</span>
+          </div>
+          <div class="panel-body">
+            <div class="list" id="favList"></div>
           </div>
         </section>
 
@@ -1599,6 +1655,11 @@
   const fileListEl = $('fileList');
   const fileSearch = $('fileSearch');
   const fileCount  = $('fileCount');
+  const favListEl  = $('favList');
+  const favCount   = $('favCount');
+  const favSort    = $('favSort');
+  const soloToggleBtn = $('soloToggleBtn');
+  const fileCurrentHint = $('fileCurrentHint');
   const searchListEl = $('searchList');
   const locSearch  = $('locSearch');
   const locSearchBtn = $('locSearchBtn');
@@ -3597,13 +3658,37 @@
     if (!items.length) { fileListEl.innerHTML = '<div class="empty-list">' + (project.files.length ? '无匹配文件' : '尚未载入文件') + '</div>'; return; }
     for (const f of items) {
       const idx = project.files.indexOf(f);
-      const div = document.createElement('div');
-      div.className = 'list-item' + (idx === activeIndex ? ' active' : '');
-      div.innerHTML = '<span class="li-name">' + escapeHtml(f.name) + '</span><span class="li-path">' + escapeHtml(f.path) + '</span>';
-      div.addEventListener('click', () => openFile(idx));
-      fileListEl.appendChild(div);
-    }
+      const key = favKeyForFile(f);
+    const fav = isFavKey(key);
+    const div = document.createElement('div');
+    div.className = 'list-item' + (idx === activeIndex ? ' active' : '');
+    div.dataset.favKey = key;
+    const top = document.createElement('div');
+    top.className = 'li-top';
+    const nameEl = document.createElement('span');
+    nameEl.className = 'li-name';
+    nameEl.textContent = f.name;
+    nameEl.title = f.name;
+    const star = document.createElement('button');
+    star.type = 'button';
+    star.className = 'fav-btn' + (fav ? ' on' : '');
+    star.textContent = fav ? '★' : '☆';
+    star.title = fav ? '取消收藏' : '收藏';
+    star.setAttribute('aria-label', (fav ? '取消收藏：' : '收藏：') + f.name);
+    star.setAttribute('aria-pressed', fav ? 'true' : 'false');
+    star.addEventListener('click', (e) => { e.stopPropagation(); toggleFavorite(idx); });
+    top.appendChild(nameEl);
+    top.appendChild(star);
+    const pathEl = document.createElement('span');
+    pathEl.className = 'li-path';
+    pathEl.textContent = f.path;
+    pathEl.title = f.path;
+    div.appendChild(top);
+    div.appendChild(pathEl);
+    div.addEventListener('click', () => openFile(idx));
+    fileListEl.appendChild(div);
   }
+}
   function openFile(index) {
     if (index < 0 || index >= project.files.length) return;
     Speak.stop();                                   // 切换文件必须停止朗读，避免念着上一份内容
@@ -3626,6 +3711,7 @@
     state.enc = state.detected;
     encSelect.value = state.detected;
     stFile.textContent = f.name;
+    if (fileCurrentHint) { fileCurrentHint.textContent = f.name; fileCurrentHint.title = f.name; }
     stDetect.textContent = state.detected.toUpperCase();
     if (encDetWrap) encDetWrap.hidden = false;
     stopAuto();
@@ -3639,6 +3725,7 @@
     updateSpeakUI();                    // 文件就绪 → 放行朗读入口
     requestAnimationFrame(() => { content.style.opacity = '1'; });
     buildFileList(fileSearch.value);
+    buildFavList();
   }
 
   async function addFiles(fileList) {
@@ -3652,7 +3739,7 @@
     const seen = new Set(project.files.map(x => x.path));
     for (const e of entries) { if (!seen.has(e.path)) { project.files.push(e); seen.add(e.path); } }
     if (activeIndex < 0 && project.files.length) openFile(0);
-    else buildFileList(fileSearch.value);
+    else { buildFileList(fileSearch.value); buildFavList(); }
   }
 
   function clearAllFiles() {
@@ -3685,6 +3772,7 @@
     navPage = 1; isScrolling = false;
     pageEndMark = -1;
     stFile.textContent = '—';
+    if (fileCurrentHint) { fileCurrentHint.textContent = ''; fileCurrentHint.title = ''; }
     stDetect.textContent = '—';
     if (encDetWrap) encDetWrap.hidden = true;
     stCurrent.textContent = '—';
@@ -3692,6 +3780,7 @@
     stChars.textContent = '0';
     fileCount.textContent = '0';
     buildFileList('');
+    buildFavList();
     searchListEl.innerHTML = '<div class="empty-list">尚未载入文件</div>';
     searchCount.textContent = '0';
     currentMatchIndex = -1; currentMatchLine = -1; currentMatchStart = -1; currentMatchEnd = -1;
@@ -3704,6 +3793,275 @@
     updateSpeakUI();      // 无文件则禁用朗读入口
     Ex.onClose();         // 清空摘录面板（摘录数据仍保留在 localStorage，重新打开同文件即回来）
   }
+
+  /* ============================================================================
+   * 文件收藏
+   * 元数据（key / name / path / fileId / addedAt）存 localStorage：'txtreader-favorites-v1'
+   * 文件正文副本存 IndexedDB（'txtreader-favorites' → 'files'）：
+   *   - 应用重启（刷新 / 重开页面）后收藏列表仍在；
+   *   - 点击收藏项时若文件未载入，从 IndexedDB 取回正文并加入文件列表后直接打开；
+   *   - IndexedDB 不可用时降级：收藏元数据仍保留，点击时若该文件已在文件列表中则直接打开，
+   *     否则提示重新载入。
+   * key 与进度 / 摘录同构：路径|文件名|内容指纹（FNV-1a + 长度）。
+   * ==========================================================================*/
+  const FAV_KEY = 'txtreader-favorites-v1';
+  const FAV_SORT_KEY = 'txtreader-favorites-sort';
+  const FAV_DB_NAME = 'txtreader-favorites';
+  const FAV_DB_STORE = 'files';
+  let favorites = [];              // { key, name, path, fileId, addedAt, size }
+  let favSortMode = 'time';        // 'time' | 'name'
+  const entryFidCache = new WeakMap();
+
+  function entryFid(f) {
+    let v = entryFidCache.get(f);
+    if (v === undefined) { v = fileFingerprint(f.bytes); entryFidCache.set(f, v); }
+    return v;
+  }
+  function favKeyForFile(f) {
+    return (f.path || f.name) + '|' + f.name + '|' + entryFid(f);
+  }
+  function isFavKey(key) {
+    for (let i = 0; i < favorites.length; i++) if (favorites[i].key === key) return true;
+    return false;
+  }
+  function loadFavorites() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
+      const arr = Array.isArray(raw) ? raw : [];
+      const seen = new Set();
+      favorites = [];
+      for (const it of arr) {
+        if (!it || typeof it.key !== 'string' || !it.name) continue;
+        if (seen.has(it.key)) continue;
+        seen.add(it.key);
+        favorites.push({
+          key: it.key,
+          name: String(it.name),
+          path: String(it.path || it.name),
+          fileId: String(it.fileId || ''),
+          addedAt: Number(it.addedAt) || 0,
+          size: Number(it.size) || 0
+        });
+      }
+    } catch (e) { favorites = []; }
+    try {
+      favSortMode = localStorage.getItem(FAV_SORT_KEY) === 'name' ? 'name' : 'time';
+    } catch (e) { favSortMode = 'time'; }
+    if (favSort) favSort.value = favSortMode;
+  }
+  function saveFavorites() {
+    try {
+      localStorage.setItem(FAV_KEY, JSON.stringify(favorites));
+      return true;
+    } catch (e) {
+      console.error('收藏保存失败:', e);
+      showToast('收藏保存失败，请检查浏览器存储空间');
+      return false;
+    }
+  }
+
+  // IndexedDB：仅保存收藏文件的正文副本，移除收藏时同步删除
+  let favDbPromise = null;
+  function favDb() {
+    if (!window.indexedDB) return Promise.resolve(null);
+    if (favDbPromise) return favDbPromise;
+    favDbPromise = new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(FAV_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(FAV_DB_STORE)) db.createObjectStore(FAV_DB_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+        req.onblocked = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+    return favDbPromise;
+  }
+  function favStorePut(key, bytes) {
+    return favDb().then((db) => new Promise((resolve) => {
+      if (!db || !bytes) return resolve(false);
+      try {
+        const tx = db.transaction(FAV_DB_STORE, 'readwrite');
+        tx.objectStore(FAV_DB_STORE).put(bytes, key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
+      } catch (e) { resolve(false); }
+    }));
+  }
+  function favStoreGet(key) {
+    return favDb().then((db) => new Promise((resolve) => {
+      if (!db) return resolve(null);
+      try {
+        const tx = db.transaction(FAV_DB_STORE, 'readonly');
+        const req = tx.objectStore(FAV_DB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      } catch (e) { resolve(null); }
+    }));
+  }
+  function favStoreDelete(key) {
+    return favDb().then((db) => new Promise((resolve) => {
+      if (!db) return resolve(false);
+      try {
+        const tx = db.transaction(FAV_DB_STORE, 'readwrite');
+        tx.objectStore(FAV_DB_STORE).delete(key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
+      } catch (e) { resolve(false); }
+    }));
+  }
+
+  function fmtFavTime(ts) {
+    const d = new Date(ts);
+    if (isNaN(d.getTime())) return '';
+    const p = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function sortedFavorites() {
+    const arr = favorites.slice();
+    if (favSortMode === 'name') {
+      arr.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN', { numeric: true, sensitivity: 'base' }) || (b.addedAt - a.addedAt));
+    } else {
+      arr.sort((a, b) => (b.addedAt - a.addedAt) || a.name.localeCompare(b.name, 'zh-CN', { numeric: true, sensitivity: 'base' }));
+    }
+    return arr;
+  }
+
+  function buildFavList() {
+    if (!favListEl) return;
+    favCount.textContent = favorites.length;
+    favListEl.innerHTML = '';
+    if (!favorites.length) {
+      favListEl.innerHTML = '<div class="empty-list fav-empty">还没有收藏文件<br><span>在「文件列表」点击 ☆ 即可收藏</span></div>';
+      return;
+    }
+    const activeKey = (activeIndex >= 0 && project.files[activeIndex]) ? favKeyForFile(project.files[activeIndex]) : '';
+    for (const fav of sortedFavorites()) {
+      const div = document.createElement('div');
+      div.className = 'list-item fav-item' + (fav.key === activeKey ? ' active' : '');
+      div.dataset.favKey = fav.key;
+      const top = document.createElement('div');
+      top.className = 'li-top';
+      const nameEl = document.createElement('span');
+      nameEl.className = 'li-name';
+      nameEl.textContent = fav.name;
+      nameEl.title = fav.name;
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'fav-del';
+      delBtn.title = '移除收藏';
+      delBtn.textContent = '✕';
+      delBtn.setAttribute('aria-label', '移除收藏：' + fav.name);
+      delBtn.addEventListener('click', (e) => { e.stopPropagation(); removeFavorite(fav.key); });
+      top.appendChild(nameEl);
+      top.appendChild(delBtn);
+      div.appendChild(top);
+      if (fav.path && fav.path !== fav.name) {
+        const pathEl = document.createElement('span');
+        pathEl.className = 'li-path';
+        pathEl.textContent = fav.path;
+        pathEl.title = fav.path;
+        div.appendChild(pathEl);
+      }
+      if (fav.addedAt) {
+        const timeEl = document.createElement('span');
+        timeEl.className = 'fav-time';
+        timeEl.textContent = '收藏于 ' + fmtFavTime(fav.addedAt);
+        div.appendChild(timeEl);
+      }
+      div.addEventListener('click', () => { openFavorite(fav.key); });
+      favListEl.appendChild(div);
+    }
+  }
+
+  // 收藏唯一同步入口：内存状态提交后立即重绘「文件列表星标 + 收藏栏 + 计数」，
+  // 不等待任何异步存储；localStorage / IndexedDB 写入仅作持久化旁路。
+  function syncFavUI() {
+    buildFavList();
+    buildFileList(fileSearch.value);
+  }
+
+  function toggleFavorite(index) {
+    const f = project.files[index];
+    if (!f) return;
+    const key = favKeyForFile(f);
+    const pos = favorites.findIndex((x) => x.key === key);
+    let added = false;
+    if (pos >= 0) {
+      favorites.splice(pos, 1);                      // 1) 先提交内存状态
+    } else {
+      favorites.push({
+        key: key,
+        name: f.name,
+        path: f.path || f.name,
+        fileId: entryFid(f),
+        addedAt: Date.now(),
+        size: f.bytes ? f.bytes.length : 0
+      });
+      added = true;
+    }
+    syncFavUI();                                     // 2) 立即同步渲染收藏栏，无需刷新页面
+    saveFavorites();                                 // 3) 再落盘（失败也不影响已渲染状态）
+    if (added) { if (f.bytes) favStorePut(key, f.bytes); }
+    else favStoreDelete(key);
+    showToast((added ? '已收藏：' : '已取消收藏：') + f.name);
+  }
+
+  function removeFavorite(key) {
+    const pos = favorites.findIndex((x) => x.key === key);
+    if (pos < 0) return;
+    const fav = favorites[pos];
+    favorites.splice(pos, 1);
+    syncFavUI();                                     // 先同步刷新，再删除持久化副本
+    saveFavorites();
+    favStoreDelete(key);
+    showToast('已从收藏移除：' + fav.name);
+  }
+
+  // 跨标签页 / 跨窗口收藏同步
+  window.addEventListener('storage', (e) => {
+    if (e.key !== FAV_KEY) return;
+    loadFavorites();
+    syncFavUI();
+  });
+
+  async function openFavorite(key) {
+    const fav = favorites.find((x) => x.key === key);
+    if (!fav) return;
+    let idx = -1;
+    for (let i = 0; i < project.files.length; i++) {
+      if (favKeyForFile(project.files[i]) === key) { idx = i; break; }
+    }
+    let restored = false;
+    if (idx < 0) {
+      const stored = await favStoreGet(key);
+      if (stored && stored.length) {
+        // 再次确认：等待 IndexedDB 期间可能已被载入
+        for (let i = 0; i < project.files.length; i++) {
+          if (favKeyForFile(project.files[i]) === key) { idx = i; break; }
+        }
+        if (idx < 0) {
+          const bytes = stored instanceof Uint8Array ? stored : new Uint8Array(stored);
+          project.files.push({ name: fav.name, path: fav.path || fav.name, bytes: bytes });
+          idx = project.files.length - 1;
+          restored = true;
+        }
+      }
+    }
+    if (idx < 0) {
+      showToast('未找到文件内容，请用「打开文件」重新载入：' + fav.name);
+      return;
+    }
+    if (!restored && idx === activeIndex) { buildFavList(); return; }
+    openFile(idx);
+    showToast('已打开：' + fav.name);
+  }
+
+  loadFavorites();
 
   /* ---------- 搜索定位 ---------- */
   let searchMatches = [];       // { line, visualRow, snippet, snippetStart, query, matchStart, matchEnd }
@@ -4422,6 +4780,21 @@
   folderInput.addEventListener('change', (e) => { if (e.target.files) addFiles(e.target.files); folderInput.value = ''; });
   clearFilesBtn.addEventListener('click', clearAllFiles);
 
+  favSort.addEventListener('change', () => {
+    favSortMode = favSort.value === 'name' ? 'name' : 'time';
+    try { localStorage.setItem(FAV_SORT_KEY, favSortMode); } catch (e) {}
+    buildFavList();
+  });
+  // 顶栏按钮：侧边栏独占 / 恢复（无独占时独占上次独占的面板，默认文件列表）
+  soloToggleBtn.addEventListener('click', () => {
+    app.classList.remove('sidebar-collapsed');
+    if (soloPanel) { setSolo(null); return; }
+    const panel = (lastSoloPanel && sidebarEl.contains(lastSoloPanel)) ? lastSoloPanel : $('filePanel');
+    if (!panel) return;
+    setSolo(panel);
+    panel.scrollIntoView({ block: 'nearest' });
+  });
+
   encSelect.addEventListener('change', () => { if (state.bytes) { state.enc = encSelect.value; decodeAndRender(); } });
 
   fontSelect.addEventListener('change', () => {
@@ -4463,8 +4836,9 @@
     if (app.classList.contains('sidebar-collapsed')) return;
     if (!e.target || !e.target.closest) return;
     if (e.target.closest('#sideToggle')) return;
-    // 抽屉里选中文件 / 章节 / 搜索结果后自动收起，让出正文；面板折叠、独占、摘录操作不收起
-    if (e.target.closest('#fileList .list-item, #tocList .list-item, #searchList .list-item')) {
+    // 抽屉里选中文件 / 章节 / 收藏后自动收起，让出正文；面板折叠、独占、摘录操作、收藏星标不收起
+    if (e.target.closest('button.fav-btn, button.fav-del')) return;
+    if (e.target.closest('#fileList .list-item, #favList .list-item, #tocList .list-item, #searchList .list-item')) {
       app.classList.add('sidebar-collapsed');
       return;
     }
@@ -4482,18 +4856,28 @@
    * 标题栏里的按钮（折叠箭头 / 面板操作）照旧，不触发独占。 */
   const sidebarEl = $('sidebar');
   let soloPanel = null;
+  let lastSoloPanel = null;     // 顶栏「独占侧栏」再次进入时回到上次独占的面板
+  function updateSoloBtn() {
+    if (!soloToggleBtn) return;
+    const on = !!soloPanel;
+    soloToggleBtn.textContent = on ? '◱ 恢复侧栏' : '▣ 独占侧栏';
+    soloToggleBtn.title = on ? '恢复侧边栏（退出面板独占）' : '侧边栏独占当前面板 / 恢复正常';
+    soloToggleBtn.classList.toggle('active', on);
+    soloToggleBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
   function setSolo(panel) {
     sidebarEl.classList.toggle('solo-mode', !!panel);
     sidebarEl.querySelectorAll('.panel').forEach((p) => p.classList.toggle('soloed', p === panel));
-    if (panel) panel.classList.remove('collapsed');   // 独占栏若此前被折叠，先展开（否则独占只剩标题条没有意义）
+    if (panel) { panel.classList.remove('collapsed'); lastSoloPanel = panel; }   // 独占栏若此前被折叠，先展开（否则独占只剩标题条没有意义）
     soloPanel = panel || null;
+    updateSoloBtn();
   }
   document.querySelectorAll('.panel-head').forEach((head) => {
     // 标题栏是「单击独占 / 再单击还原」的唯一入口，键盘也得能到：
     // role="button" + tabindex 已在 HTML 上，这里补 Enter / Space 激活。
     const activate = (e) => {
       if (!e.target || !e.target.closest) return;
-      if (e.target.closest('button')) return;         // 折叠箭头 / 面板操作按钮照旧
+      if (e.target.closest('button, select, input, label, option')) return;         // 折叠箭头 / 面板操作按钮照旧
       const panel = head.closest('.panel');
       if (!panel) return;
       setSolo(soloPanel === panel ? null : panel);    // 单击已独占栏 → 还原；单击其他栏 → 切换独占
@@ -5053,6 +5437,7 @@
 
   // 初始
   buildFileList('');
+  buildFavList();
 })();
 </script>
 </body>
