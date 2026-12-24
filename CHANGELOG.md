@@ -2,6 +2,13 @@
 
 本文件记录面向用户的版本变更；更早的逐版本细目仍保留在 `README.md` 的版本历史表。
 
+## [1.35.0] - 2026-12-24
+
+### Changed
+- CSS 级联分层：`@layer tokens, base, components, overrides;` 包裹主题变量、基础重置、组件与 v1.31 美化层；清理 5 组被更高权重压住的死声明，原更具体的禁用态取值迁入 overrides；10 状态全元素计算样式快照对比 **0 差异**。
+- 启用严格 CSP：`default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`；`file://` 下 IndexedDB、内联样式与 Blob 下载实测零违规。
+- 全局状态边界：文件内容态收敛到 `adoptFileContent(f)` / `resetContentState()` 两个入口。
+
 ## [1.34.0] - 2026-12-24
 
 ### Added

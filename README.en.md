@@ -8,7 +8,7 @@
 
 A **browser-based, single-file** TXT reading tool, purpose-built for long-form Chinese content such as novels, logs, and scripts. It auto-detects GBK / Big5 / UTF-8 encodings, paginates by real rendered lines, and offers wildcard search, sentence-based layout, a draggable wrap-boundary ruler, distraction-free reading, eye-care themes, and keyboard shortcuts — bringing you back to immersive reading.
 
-> **v1.34** · Pure front-end · Zero dependencies · Works out of the box
+> **v1.35** · Pure front-end · Zero dependencies · Works out of the box
 
 ---
 
@@ -69,7 +69,9 @@ A browser-based TXT reading tool designed for long-form Chinese content such as 
 
 ## 🛣 Roadmap
 
-Formal plans live in [`docs/plans/`](docs/plans/README.md). **Current code version: `v1.34-audit-fixes`** (latest stable freeze line: `v1.12-stable`); plan docs baseline `plans-v1.0-frozen`.
+Formal plan docs live in [`docs/plans/`](docs/plans/README.md) (plans A–D are all delivered and archived). **Current code version: `v1.35-audit-fgh`** — AUDIT items E/F/G/H are all delivered; no feature work is in flight, and the focus ahead is stability and quality guardrails.
+
+### ✅ Delivered (archived)
 
 | ID | Name | Priority | Effort | Status |
 |---|---|---|---|---|
@@ -78,7 +80,16 @@ Formal plans live in [`docs/plans/`](docs/plans/README.md). **Current code versi
 | `PLAN-2026-1001-C` | Large-file performance & mobile | P1 | L | **✅ Delivered in v1.18** — stages 1/2/3 plus item 3 "chunked scheduling"; 100k-line first paint 383 → **138 ms**, meeting the <300 ms target. See [`bench/README.md`](bench/README.md). **v1.19 closes its last remaining item** (landscape phone reader 53 → 111 px) |
 | `PLAN-2026-1001-D` | Highlights & knowledge-base export | P2 | L | **✅ Delivered in v1.20 · v1.21 fixed excerpts spanning blank lines** — select-to-excerpt floating toolbar, highlights layered into the chunked render pipeline, sidebar excerpt panel, Markdown export with `[[filename]]` backlinks; acceptance [`bench/plan-d.js`](bench/plan-d.js) 28/28, blank-line regression [`bench/plan-d-blank.js`](bench/plan-d-blank.js) 17/17 |
 
-> Suggested order: A → B → C → D. Frozen plans stay unchanged; revisions bump the version (v1.0 → v1.1) and append a change log inside the document.
+### 📌 Current & Upcoming
+
+| ID | Name | Priority | Effort | Status |
+|---|---|---|---|---|
+| `AUDIT-2026-1224-E` | Engineering audit fixes & quality guardrails (error handling / storage layering / chunked search / automated checks) | **P1** | M | **✅ Delivered in v1.34** — empty-`catch` cleanup, `addFiles` failure isolation and size limits, excerpts moved to IndexedDB with automatic migration, cancellable 12 ms chunked search, unified `progressStore`; added [`tools/`](tools/) checks and `npm run verify`; see [`CHANGELOG.md`](CHANGELOG.md) |
+| `AUDIT-2026-1224-F` | CSS cascade cleanup (`@layer` + removing dead overridden rules) | P2 | M | **✅ Delivered in v1.35** — `@layer tokens, base, components, overrides`; removed 5 groups of dead declarations beaten by higher specificity and moved specific disabled-state exceptions into overrides; full computed-style snapshots across 10 states show **0 differences** |
+| `AUDIT-2026-1224-G` | Strict CSP & enforced zero-external-request policy | P2 | S | **✅ Delivered in v1.35** — `default-src 'none'` with inline script/style, `data:/blob:` images and `blob:` media; verified on `file://` for styles, IndexedDB and Blob downloads with zero violations and zero console errors |
+| `AUDIT-2026-1224-H` | Global state boundaries & testability tidy-up | P3 | L | **✅ Delivered in v1.35** — file-content state switches only through `adoptFileContent` / `resetContentState`; stays single-file and zero-dependency, layout-derived writes remain in `applyLayoutToLines` / `computeLayout` |
+
+> Recently delivered without separate plan docs: file favorites with live sync, sidebar panel solo / restore, TOC current-chapter follow, chapter-heading line highlight, etc. — see the version history below. Historical plans A–D stay frozen and archived; new or revised plans are registered in this table first and recorded in [`CHANGELOG.md`](CHANGELOG.md) once released.
 
 ## ⚠️ Known Issues
 
@@ -94,6 +105,7 @@ Formal plans live in [`docs/plans/`](docs/plans/README.md). **Current code versi
 
 | Version | Tag | Date | Notes |
 |------|------|------|------|
+| v1.35 | `v1.35-audit-fgh` | 2026-12-24 | **CSS layers / strict CSP / state boundary**: `@layer tokens, base, components, overrides` tidies the cascade; dead declarations beaten by higher specificity removed and the more specific disabled-state values moved into overrides — computed-style snapshots across 10 states show **0 differences**; strict CSP enabled (`default-src 'none'`, zero external requests, no eval) and verified on `file://` for IndexedDB, inline styles and Blob downloads; global file-content state now switches only through `adoptFileContent` / `resetContentState` |
 | v1.34 | `v1.34-audit-fixes` | 2026-12-24 | **Engineering audit fixes & guardrails**: 19 empty `catch` blocks → `safe()` logging; `addFiles` uses `allSettled` per-file isolation + 50 MB confirm / 200 MB reject; `escapeHtml` covers all five characters; toast gets `role=status/aria-live`, form labels get `for`/`aria-labelledby`; progress logic consolidated into `progressStore`; excerpts moved to IndexedDB with automatic legacy migration; search is chunked (12 ms) and cancellable; `buildFileList` uses a `Map`; added `tools/` checks, `package.json`, `LICENSE`, `CHANGELOG.md`; `APP_VERSION` constant drives the help-card version |
 | v1.33 | `v1.33-layout-fix` | 2026-12-24 | **Fixed the "huge blank area" layout**: commit `f06a767` left two stray `</div>` tags after the top-bar sidebar-toggle group, so `#app` closed before `<header class="topbar">` ended — the remaining control groups, `.body` and `.statusbar` were reparented to `<body>`, and `.app`’s `height:100dvh` only boxed half the top bar: a large blank band on top with the buttons and file list pushed to the very bottom. Removed the two tags so `#app` wraps top bar / body / status bar again; new [`tools/dom-smoke.mjs`](tools/dom-smoke.mjs) **10/10** (`#app` owns `.topbar` / `.body` / `.statusbar`, no orphan `.ctrl-group` under `body`, no vertical overflow, `.viewport` inside the fold, status bar pinned to the bottom), screenshots checked at 788×760 / 375×812 / 1400×900 |
 | v1.32 | `v1.32-head-highlight` | 2026-12-24 | **Automatic chapter-heading highlight**: chapter headings detected in the body (`第X章/回/节/卷/部/篇/集/讲`, `楔子/序章/序言/前言/引言/后记/尾声/结语/附录/番外/终章`, whole line ≤60 chars — the same predicate as the sidebar TOC, `Layout.matchHeadLine`) are rendered as a `.hd` row wrapping a `.hd-t` inline mark: tinted background `--hd-fill` (14% of the accent) + a 2px underline (inset shadow so it takes no line height) + weight 700, with the line number in the same colour and bold; the mark hugs the text rather than the full row, and stacks cleanly with excerpts / search `mark` / the full-row read-aloud highlight; results are memoised per logical line (`state.headMemo`, cleared whenever the line set is rebuilt or the file changes) so virtual-scroll redraws, the layout toggle and reading mode all keep it; in reading mode the colours switch by reading-background lightness (`--read-hd-*`). Acceptance [`bench/head-title.js`](bench/head-title.js) **12/12** |

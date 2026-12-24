@@ -8,7 +8,7 @@
 
 一款**浏览器端、单文件**的 TXT 阅读工具，专为中文小说、日志、剧本等长文本设计。支持 GBK / Big5 / UTF-8 自动识别，按真实显示行分页，提供通配符搜索、按句分段排版、可拖动换行标尺、纯净阅读模式、护眼主题与快捷键操作，让阅读回归沉浸。
 
-> **v1.34** · 纯前端 · 零依赖 · 打开即用
+> **v1.35** · 纯前端 · 零依赖 · 打开即用
 
 ---
 
@@ -69,7 +69,9 @@
 
 ## 📋 开发计划
 
-正式开发计划文档见 [`docs/plans/`](docs/plans/README.md)。**当前代码版本：`v1.34-audit-fixes`**（最近稳定冻结线：`v1.12-stable`），开发计划文档基线 `plans-v1.0-frozen`。
+正式开发计划文档见 [`docs/plans/`](docs/plans/README.md)（A–D 四项已全部交付并冻结归档）。**当前代码版本：`v1.35-audit-fgh`**——AUDIT E/F/G/H 已全部交付，当前没有进行中的功能开发项；后续以稳定性与质量护栏为主。
+
+### ✅ 已交付（归档）
 
 | 编号 | 名称 | 优先级 | 工作量 | 状态 |
 |---|---|---|---|---|
@@ -78,7 +80,16 @@
 | `PLAN-2026-1001-C` | 大文件性能与移动端适配 | P1 | L | **✅ 已交付 v1.18**（阶段一/二/三 + 要点 3「分片调度」；10 万行首屏 383 → **138 ms**，达 <300 ms 目标，见 [`bench/README.md`](bench/README.md)）· **v1.19 收口最后一条遗留**（手机横屏正文 53 → 111 px） |
 | `PLAN-2026-1001-D` | 标注摘录与知识库导出 | P2 | L | **✅ 已交付 v1.20 · v1.21 修复跨空行摘录**（选中即摘录 + 高亮渲染接入分片管线 + 摘录面板 + Markdown 导出含 `[[文件名]]` 反链；验收 [`bench/plan-d.js`](bench/plan-d.js) 28/28，跨空行回归 [`bench/plan-d-blank.js`](bench/plan-d-blank.js) 17/17） |
 
-> 建议执行顺序：A → B → C → D。已冻结计划默认不变更，修改走版本升级（v1.0 → v1.1）并在文档内追加变更记录。
+### 📌 当前与后续
+
+| 编号 | 名称 | 优先级 | 工作量 | 状态 |
+|---|---|---|---|---|
+| `AUDIT-2026-1224-E` | 工程审查修复与质量护栏（错误处理 / 存储分层 / 分片搜索 / 自动校验） | **P1** | M | **✅ 已交付 v1.34**（空 `catch` 治理、`addFiles` 失败隔离与体积上限、摘录迁 IndexedDB 并自动迁移、搜索 12 ms 分片可取消、`progressStore` 合并淘汰逻辑；新增 [`tools/`](tools/) 检查脚本与 `npm run verify`，详情见 [`CHANGELOG.md`](CHANGELOG.md)） |
+| `AUDIT-2026-1224-F` | CSS 级联整理（`@layer` + 清理被覆盖的死规则） | P2 | M | **✅ 已交付 v1.35**（`@layer tokens, base, components, overrides` 分层；清理 5 组被更高权重压住的死声明/迁入禁用态例外；10 状态全元素计算样式快照对比 **0 差异**） |
+| `AUDIT-2026-1224-G` | 严格 CSP 与「零外部请求」强制化 | P2 | S | **✅ 已交付 v1.35**（`default-src 'none'` + 内联脚本/样式 + `data:/blob:` 图片 + `blob:` 媒体；`file://` 下样式、IndexedDB、Blob 下载实测无违规、零控制台错误） |
+| `AUDIT-2026-1224-H` | 全局状态边界与可单测化整理 | P3 | L | **✅ 已交付 v1.35**（文件内容态收敛到 `adoptFileContent` / `resetContentState` 两个入口；保持单文件零依赖，排版写入仍归 `applyLayoutToLines` / `computeLayout`） |
+
+> 近期已交付但未单列计划文档的功能：文件收藏与实时同步、侧栏面板独占 / 恢复、目录当前章节跟随主窗体、章节标题行高亮等，详见下方版本历史。A–D 历史计划保持冻结归档；新增或调整计划先登记到本表，随版本发布后在 [`CHANGELOG.md`](CHANGELOG.md) 记录。
 
 ## ⚠️ 已知问题
 
@@ -94,6 +105,7 @@
 
 | 版本 | 标签 | 日期 | 说明 |
 |------|------|------|------|
+| v1.35 | `v1.35-audit-fgh` | 2026-12-24 | **CSS 分层 / 严格 CSP / 状态边界**：`@layer tokens, base, components, overrides` 整理级联，清理被更高权重压住的死声明并把原更具体的禁用态取值迁入 overrides，10 状态全元素计算样式快照对比 **0 差异**；启用严格 CSP（`default-src 'none'`，零外部请求、零 eval），`file://` 下 IndexedDB、内联样式与 Blob 下载实测通过；全局文件内容态收敛为 `adoptFileContent` / `resetContentState` 两个切换入口 |
 | v1.34 | `v1.34-audit-fixes` | 2026-12-24 | **工程审查修复与护栏**：19 处空 `catch` → `safe()` 留痕；`addFiles` 改 `allSettled` 单文件隔离 + 50 MB 确认 / 200 MB 拒绝；`escapeHtml` 补全五字符；toast 加 `role=status/aria-live`、表单标签补 `for`/`aria-labelledby`；进度读写收敛 `progressStore`；摘录迁 IndexedDB 并自动迁移旧 `localStorage`；搜索改 12 ms 分片可取消；`buildFileList` 改 `Map`；新增 `tools/` 检查脚本、`package.json`、`LICENSE`、`CHANGELOG.md`；版本常量 `APP_VERSION` 统一帮助卡片 |
 | v1.33 | `v1.33-layout-fix` | 2026-12-24 | **修复「大片空白」布局**：`f06a767` 在顶栏「折叠侧栏」按钮组后多插了两个 `</div>`，`<header class="topbar">` 还没写完就把 `#app` 提前闭合 —— 余下的顶栏控件组、`.body`、`.statusbar` 全被浏览器甩到 `<body>` 下，`.app` 的 `height:100dvh` 只框住半个顶栏，于是出现「上方一大块空白、按钮和文件列表挤在最底部」。删掉这两个标签，`#app` 重新包住顶栏 / 主体 / 状态栏；新增 [`tools/dom-smoke.mjs`](tools/dom-smoke.mjs) **10/10**（#app 直属子元素含 `.topbar` / `.body` / `.statusbar`、body 下无游离 `.ctrl-group`、页面不纵向溢出、`.viewport` 在视口内、状态栏贴底），788×760 / 375×812 / 1400×900 三档截图核对 |
 | v1.32 | `v1.32-head-highlight` | 2026-12-24 | **章节标题行自动高亮**：正文里识别到的章节标题（`第X章/回/节/卷/部/篇/集/讲`、`楔子/序章/序言/前言/引言/后记/尾声/结语/附录/番外/终章`，整行 ≤60 字，与侧栏目录同一判定 `Layout.matchHeadLine`）在渲染时套 `.hd` 行 + `.hd-t` 内联标记：底色 `--hd-fill`（主题色 14%）+ 2px 下划线（`inset` 阴影，不占行高）+ 字重 700，行号同色加粗；只包住文字本身、不铺满整行，与摘录 / 搜索 `mark` / 朗读整行高亮可叠加；判定结果按逻辑行缓存（`state.headMemo`，行集合重建 / 换文件即清），虚拟滚动重绘与排版开关、纯净阅读模式均保持；阅读模式下标记色按阅读底色深浅取档（`--read-hd-*`）。验收 [`bench/head-title.js`](bench/head-title.js) **12/12** |
