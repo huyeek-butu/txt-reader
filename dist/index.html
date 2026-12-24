@@ -39,6 +39,10 @@
        不随主题换色，明暗主题下都在深浅底上可辨（明底深字/暗底亮字均可读） */
     --hlx-mark: #b45309;
     --hlx-fill: rgba(217, 119, 6, 0.20);
+    /* 章节标题行（v1.32）：自动识别正文里的「第X章/回/序章…」并高亮。
+       标记色跟随主题；阅读模式改由 --read-hd-* 接管（与朗读/选定行同一套机制）。 */
+    --hd-mark: var(--accent);
+    --hd-fill: color-mix(in srgb, var(--accent) 14%, transparent);
   }
   html[data-theme="light"] {
     /* 护眼亮色：暖纸感 · 减蓝光 · 降对比
@@ -196,7 +200,12 @@
     .sidebar:not(.solo-mode) > .panel:not(.collapsed)#filePanel,
     .sidebar:not(.solo-mode) > .panel:not(.collapsed)#favPanel { min-height: 172px; }
   }
-  .panel-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 13px; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  .panel-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 13px; cursor: pointer; user-select: none; -webkit-user-select: none; flex-wrap: nowrap; }
+  /* 标题文字不许被 flex 压成逐字竖排：标题横向不换行、不收缩；窄宽度下让右侧
+     排序下拉 / 文件名提示先收缩省略，而不是挤压「文件列表」「收藏」等标题。 */
+  .panel-head > span:not(.count):not(.panel-hint) { flex: 0 0 auto; white-space: nowrap; }
+  .panel-head .chev, .panel-head .count { flex: 0 0 auto; white-space: nowrap; }
+  .panel-head .panel-actions { min-width: 0; flex: 0 1 auto; }
   .panel-head .chev { padding: 2px 7px; font-size: 12px; line-height: 1; }
   .panel-head .count { margin-left: auto; color: var(--muted); font-weight: 500; font-size: 12px; }
   /* 文件列表收起 / 被独占隐藏时，标题条上显示当前打开的文件名 */
@@ -256,7 +265,7 @@
   .fav-time { font-size: 11px; color: var(--muted); opacity: .85; }
   .fav-empty { line-height: 1.8; }
   .fav-empty span { font-size: 11px; opacity: .8; }
-  .fav-sort { margin: 0; padding: 3px 26px 3px 8px; border-radius: 7px; border: 1px solid var(--border); background-color: var(--surface-solid); color: var(--text); font-size: 12px; cursor: pointer; }
+  .fav-sort { margin: 0; padding: 3px 26px 3px 8px; border-radius: 7px; border: 1px solid var(--border); background-color: var(--surface-solid); color: var(--text); font-size: 12px; cursor: pointer; min-width: 0; max-width: 100%; }
   #favPanel .panel-head .panel-actions { margin-left: auto; }
   #favPanel .panel-head .count { margin-left: 4px; }
 
@@ -881,6 +890,20 @@
     border-radius: 2px;
   }
   #content .row.hlx .ln { color: var(--hlx-mark); font-weight: 600; }
+  /* 章节标题行（v1.32）：底色 + 2px 下划线 + 加粗，只包住文字本身（不铺满整行），
+     与摘录（字符级）/ 搜索（mark）/ 朗读（整行）都能叠加不打架。
+     用 inset 阴影做下划线：border 会占 1px 行高，固定行高下会被 overflow 截掉。 */
+  #content .hd-t {
+    background: var(--hd-fill);
+    box-shadow: inset 0 -2px 0 0 var(--hd-mark);
+    font-weight: 700;
+    padding: 1px 5px;
+    margin-left: -5px;
+    border-radius: 4px 4px 0 0;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  #content .row.hd .ln { color: var(--hd-mark); font-weight: 600; }
   /* 正在朗读的视觉行：整行底色 + 左侧竖条 + 行首 ▶ + 底部下划线。
      四重标记叠加，保证「念到哪一行」一眼可辨。
      用行级高亮而非字符级 mark，避免与搜索的 <mark class="kw"> 在同一行内互相嵌套、切碎 HTML。
@@ -957,6 +980,8 @@
     --spk-fill: var(--read-spk-fill, color-mix(in srgb, var(--accent) 20%, transparent));
     --anc-mark: var(--read-anc-mark, var(--accent2));
     --anc-fill: var(--read-anc-fill, color-mix(in srgb, var(--accent2) 12%, transparent));
+    --hd-mark: var(--read-hd-mark, var(--accent));
+    --hd-fill: var(--read-hd-fill, color-mix(in srgb, var(--accent) 14%, transparent));
   }
   body.reading-mode #content .row.spk { background: var(--spk-fill) !important; }
   body.reading-mode #content .row.anchor { background: var(--anc-fill) !important; }
@@ -1253,8 +1278,6 @@
           <button aria-label="折叠 / 展开侧栏" class="btn-ghost" id="sideToggle" title="折叠 / 展开侧栏">☰</button>
         </div>
       </div>
-        </div>
-      </div>
 
       <div class="ctrl-group">
         <div class="ctrl">
@@ -1436,7 +1459,7 @@
                   <div class="help-title">TXT 阅读器</div>
                   <div class="help-sub">浏览器端中文长文本阅读工具 · 项目 / 搜索 / 翻页</div>
                 </div>
-                <div class="help-version">v1.31</div>
+                <div class="help-version">v1.33</div>
               </div>
 
               <div class="help-section">
@@ -1455,6 +1478,7 @@
                   <li><strong>简单排版 · 按句分段</strong>：主窗口正文与「✎ 简单排版」弹窗共用同一规则——每句一段、段间空行、连续短对话合并不空行；逗号等非句末标点后的换行自动合并；破折号 —— / 省略号 …… 连排作强制分段。<strong>排版结果框可直接编辑</strong>，手动改过之后自动排版暂停，避免改动被冲掉。</li>
                   <li><strong>导出 / 保存</strong>：主窗口「⤓ 导出结果」与弹窗「保存为 TXT」支持把排版结果存为文件；浏览器支持时可直接覆盖原文件（需确认），不支持时自动降级为下载，绝不出现"点了没反应"。</li>
                   <li><strong>连续标点组合处理</strong>：<code>！！</code> <code>？！</code> <code>。。</code> 等连排／混排视为一个句末边界，原样保留不折叠；句末标点后的收尾引号括号（<code>！”</code> <code>。</code> <code>……”</code>）归入前一句，不会另起一行或被切到下一句首。</li>
+                  <li><strong>章节标题高亮</strong>：正文里的章节标题行（第X章/回/节/卷/部/篇/集/讲、楔子/序章/前言/后记等，整行 ≤60 字）自动套上用底色 + 下划线 + 加粗的标记，行号同步变色，滚动时始终醒目；与摘录 / 搜索 / 朗读标记可叠加。</li>
                   <li><strong>章节目录</strong>：侧栏「目录」面板自动识别章节标题（第X章/回/节/卷/部/篇/集/讲、楔子/序章/前言/后记等），单击跳转；节级标题缩进显示。排版开 / 关两种视图均可用。<strong>双击正文任意行</strong>可定位并高亮该行所属章节，正文引用其它章名不会跳错。</li>
                   <li><strong>开头书名单独成段</strong>：文件第一个非空行若是书名（《…》形态取书名前缀；无书名号则须 ≤30 字且无句读标点）会单独成段，不再与正文粘连。</li>
                   <li><strong>语音朗读（TTS）</strong>：默认从<strong>当前页第一行</strong>按句朗读正文；正在朗读的行有明确标记（行首 ▶ + 下划线 + 左侧竖条 + 底色），随朗读进度同步移动；标记色随阅读底色深浅自动换档（浅底用深标记），任何主题组合下都清晰可辨。点击正文任意一行可手动选定朗读起点（再次点击取消）。支持暂停 / 继续 / 停止、0.5–2.0× 语速实时调节、中文语音选择、跟随滚动开关。句与句<strong>无缝衔接</strong>（下一句提前排入语音引擎，不再逐句等待），超长句自动二次切分（规避浏览器约 15 秒截断），后台切回可自愈。</li>
@@ -1720,7 +1744,8 @@
     fontFamily: '"Segoe UI", system-ui, -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif',
     wrap: true, fileName: '', filePath: '', fileId: '', charCount: 0, pages: [],
     layoutEnabled: true,  // 主窗口正文是否套用「简单排版」同一规则（按句分段）
-    wrapCol: 0            // 标尺换行边界列数（0 = 自动·视口宽度；>0 = 正文按此列位置换行）
+    wrapCol: 0,           // 标尺换行边界列数（0 = 自动·视口宽度；>0 = 正文按此列位置换行）
+    headMemo: new Map()   // v1.32：逻辑行号 → 是否章节标题行（行集合重建时清空）
   };
 
   // 翻页末行标记：记录「触发翻页时被翻走那页」的末行视觉索引（-1 = 无标记）。
@@ -1847,19 +1872,58 @@
     return { errors, cjk, punct };
   }
   function detectEncoding(bytes) {
-    const sample = bytes.subarray(0, Math.min(bytes.length, 65536));
-    /* 采样是**按字节硬截断**的，第 65536 字节经常切在一个 3 字节汉字中间。
-       原先用 `fatal: true` 整段解码，末尾这个残缺序列会直接抛错 —— 于是
-       「整份文件是不是 UTF-8」这个判断被「最后半个字是不是完整」决定了：
-       实测 877KB 的中文 UTF-8 样本被判成 GBK，正文全乱码（v1.31 修复）。
-       stream: true 表示「后面还有数据」，允许末尾不完整序列，但对中间任何
-       真正非法的字节仍然抛错 —— UTF-8 判定依旧严格，只是不再被截断位置左右。 */
-    try {
-      const u8 = new TextDecoder('utf-8', { fatal: true }).decode(sample, { stream: true });
-      if (/[^\x00-\x7F]/.test(u8)) return 'utf-8';
-    } catch (e) {}
-    const g = scoreText(decodeBytes(sample, 'gbk') || '');
-    const b = scoreText(decodeBytes(sample, 'big5') || '');
+    const total = bytes ? bytes.length : 0;
+    if (!total) return 'utf-8';
+    // UTF-8 BOM 直接判定（解码器会自动去掉 BOM）
+    if (total >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) return 'utf-8';
+    const SAMPLE_BYTES = 65536;
+
+    /* 判断一个窗口是否为 UTF-8 文本：
+       - 严格合法（含纯 ASCII）→ 是；
+       - 窗口内混入**个别**坏字节（下载 / 转码残留，中文站 TXT 很常见）时，
+         旧实现 fatal:true 一票否决，整份 UTF-8 被甩去按 GBK 解码（检测成 GBK）。
+         非严格解码后按 U+FFFD 占比做容忍判断：真 GBK / Big5 正文按 UTF-8 解码
+         会产生大量 U+FFFD（实测 50%~70%），不会混进这里。
+       截断窗口必须带 stream:true —— 允许末尾停在半个汉字上，只放行「后面还有数据」的残缺尾巴。 */
+    function utf8SampleIsText(sample, truncated) {
+      try {
+        new TextDecoder('utf-8', { fatal: true }).decode(sample, { stream: truncated });
+        return true;
+      } catch (e) {}
+      let lenient = '';
+      try { lenient = new TextDecoder('utf-8', { fatal: false }).decode(sample, { stream: truncated }); } catch (e) { return false; }
+      const s = scoreText(lenient);
+      if (!s.errors) return true;
+      const chars = lenient.length;
+      const readable = s.cjk + s.punct;
+      const errBudget = Math.max(2, Math.floor(chars * 0.02));
+      return s.errors <= errBudget && (s.errors <= 4 || readable >= s.errors * 4) && readable >= 1;
+    }
+
+    let sample = bytes.subarray(0, Math.min(total, SAMPLE_BYTES));
+    let truncated = sample.length < total;
+    let utfOk = utf8SampleIsText(sample, truncated);
+    if (utfOk) {
+      // 首窗纯 ASCII 时不能直接宣判 utf-8 —— 如果全文都 ASCII 那没问题（UTF-8 兼容），
+      // 但若 64KB 之后才出现 GBK 正文，必须跳过去再判一次，不能一律按 utf-8。
+      let hasHigh = false;
+      for (let i = 0; i < sample.length; i++) if (sample[i] >= 0x80) { hasHigh = true; break; }
+      if (hasHigh || !truncated) return 'utf-8';
+      let firstHigh = -1;
+      for (let i = sample.length; i < total; i++) if (bytes[i] >= 0x80) { firstHigh = i; break; }
+      if (firstHigh < 0) return 'utf-8';
+      // 起点前全是 ASCII，firstHigh 必是完整字符的首字节，从这里重新取样判定
+      sample = bytes.subarray(firstHigh, Math.min(total, firstHigh + SAMPLE_BYTES));
+      truncated = firstHigh + SAMPLE_BYTES < total;
+      utfOk = utf8SampleIsText(sample, truncated);
+      if (utfOk) return 'utf-8';
+    }
+
+    // 截断处可能切在多字节字符中间，双字节编码打分前去掉最多 3 字节，避免边界误计 U+FFFD
+    const cut = truncated ? 3 : 0;
+    const scoreBuf = sample.length > cut ? sample.subarray(0, sample.length - cut) : sample;
+    const g = scoreText(decodeBytes(scoreBuf, 'gbk') || '');
+    const b = scoreText(decodeBytes(scoreBuf, 'big5') || '');
     if (g.errors < b.errors) return 'gbk';
     if (b.errors < g.errors) return 'big5';
     return (g.cjk + g.punct) >= (b.cjk + b.punct) ? 'gbk' : 'big5';
@@ -1978,6 +2042,7 @@
        * 全文行数先用「已消费字符比例」外推（分片未完成时供 spacer 与分页使用），
        * 补齐完成后由 finishFill 落回精确值。 */
       state.lines = [];
+      state.headMemo.clear();
       state.lineFirstVisualRow = new Int32Array(1024);
       state.layoutCursor = 0;
       state.layoutDone = false;
@@ -1996,6 +2061,7 @@
         lines = text.split(/\r\n|\r|\n/);
       }
       state.lines = lines;
+      state.headMemo.clear();
       state.layoutCursor = text.length;
       state.layoutDone = true;
       state.linesTotalEst = lines.length;
@@ -3280,6 +3346,18 @@
     return out;
   }
 
+  // v1.32：章节标题行判定（规则与目录同源：Layout.matchHeadLine）
+  // 缓存按逻辑行号存，行集合重建/重排时 headMemo 清空，避免每次滚动都跑正则。
+  function isHeadLine(li) {
+    let v = state.headMemo.get(li);
+    if (v === undefined) {
+      const t = state.lines[li];
+      v = !!(t && Layout.matchHeadLine(t.trim()));
+      state.headMemo.set(li, v);
+    }
+    return v;
+  }
+
   function render() {
     if (!state.totalVisualRows) { content.innerHTML = ''; updatePageInfo(); return; }
     const scrollTop = viewport.scrollTop;
@@ -3304,16 +3382,21 @@
       const txHtml = (hl || isKw) ? renderRowSegs(vr, hl, isKw) : escapeHtml(vr.text);
       const isSpk = !!(spk && vr.lineIndex === spk.li && vr.end > spk.s && vr.start < spk.e);
       const isAnchor = anchor != null && vr.lineIndex === anchor;
+      const isHead = isHeadLine(vr.lineIndex);   // v1.32：章节标题行高亮
+      const txOut = isHead ? '<span class="hd-t">' + txHtml + '</span>' : txHtml;
       html += '<div class="row' + (hl ? ' hlx' : '') + (isSpk ? ' spk' : '') + (isAnchor ? ' anchor' : '')
+            + (isHead ? ' hd' : '')
             + (i === pageEndMark ? ' page-end' : '')
             + '" data-li="' + vr.lineIndex + '" data-vr="' + i + '"'
             + ' style="height:' + state.lineHeight + 'px">'
             + '<span class="ln" style="width:' + gw + '">' + (i + 1) + '</span>'
-            + '<span class="tx">' + txHtml + '</span></div>';
+            + '<span class="tx">' + txOut + '</span></div>';
     }
     content.innerHTML = html;
     content.style.transform = 'translateY(' + visualTop(start) + 'px)';
     updatePageInfo();
+    // 目录「当前章节」跟随主窗体：滚动 / 跳转 / 重排后按视口顶部行自动更新高亮
+    Toc.followCurrent();
   }
   function onScroll() {
     // 程序化滚动（翻页 / 恢复跳转）期间：持续续期「滚动结束」锁，直到滚动真正停止。
@@ -3749,6 +3832,7 @@
     state.bytes = null;
     invalidateDecode();                 // 正文已清空 → 丢弃解码 / 排版结果缓存
     state.lines = [];
+    state.headMemo.clear();
     state.computedLines = 0;
     state.totalVisualRows = 0;
     state.effWidth = 0;
@@ -4382,10 +4466,53 @@
       entries = list;
       activeLi = -1;   // 目录重建 = 换文件 / 重排，旧定位高亮失效
       renderPanel();
+      // 重建后立刻按主窗体当前视口位置恢复「当前章节」高亮并定位目录
+      followCurrent();
     }
     function schedule() {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => { timer = null; rebuild(); }, 300);   // 防抖：分片期间多次触发只扫最后一次
+    }
+    // 主窗体视口顶部当前显示的逻辑行（取顶部可见的视觉行）
+    function currentViewLine() {
+      const rows = state.visualRows;
+      if (!rows || !rows.length) return -1;
+      const rowH = state.lineHeight || 1;
+      let vr = Math.floor((Math.max(0, viewport.scrollTop) + 2) / rowH);
+      if (vr < 0) vr = 0;
+      if (vr >= rows.length) vr = rows.length - 1;
+      return rows[vr] ? rows[vr].lineIndex : -1;
+    }
+    // 目录高亮跟随：返回最后一个标题行号 ≤ 当前视口行的章节
+    function followLine(li) {
+      if (!entries.length || li < 0) return;
+      let lo = 0, hi = entries.length - 1, idx = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (entries[mid].li <= li) { idx = mid; lo = mid + 1; }
+        else hi = mid - 1;
+      }
+      if (idx < 0) {
+        if (activeLi !== -1) { activeLi = -1; paintActive(false); }
+        return;
+      }
+      const targetLi = entries[idx].li;
+      if (targetLi === activeLi) return;
+      activeLi = targetLi;
+      paintActive(true);
+    }
+    function followCurrent() { followLine(currentViewLine()); }
+    // 让当前章节在目录里露出，并在其上方保留两章章节名（不足两章则靠顶）
+    function scrollActiveIntoView(listEl, el) {
+      const items = listEl.querySelectorAll('.toc-item');
+      let idx = -1;
+      for (let i = 0; i < items.length; i++) { if (items[i] === el) { idx = i; break; } }
+      if (idx < 0) return;
+      const anchor = items[Math.max(0, idx - 2)];
+      const listRect = listEl.getBoundingClientRect();
+      const anchorRect = anchor.getBoundingClientRect();
+      const delta = anchorRect.top - listRect.top;
+      listEl.scrollTop = Math.max(0, listEl.scrollTop + delta - 4);
     }
     // 只改高亮态，不重建列表：目录可能上千条，按 li 找一项最省
     function paintActive(scroll) {
@@ -4396,7 +4523,7 @@
       const el = listEl.querySelector('.toc-item[data-li="' + activeLi + '"]');
       if (!el) return;
       el.classList.add('current');
-      if (scroll) el.scrollIntoView({ block: 'nearest' });
+      if (scroll) scrollActiveIntoView(listEl, el);
     }
     function clearActive() {
       if (activeLi < 0) return;
@@ -4432,11 +4559,13 @@
           // v1.30：点击跳章后保留「当前章节」高亮（与双击定位同一视觉：淡底 + 左竖条），
           // 换文件 / 重排重建目录才清除——否则点完条目没有任何"我已在这里"的反馈。
           activeLi = en.li;
-          paintActive(false);
+          paintActive(true);
           ensureRowsUpTo(en.li);
           const vr = state.lineFirstVisualRow[en.li];
           if (!(vr >= 0)) return;
-          viewport.scrollTop = Math.max(0, vr * state.lineHeight - 80);
+          // 标题行对齐到视口顶部（不再向下留 80px 旧上下文），否则顶部可见行仍属上一章，
+          // 自动跟随会立刻把高亮判回上一章。
+          viewport.scrollTop = Math.max(0, vr * state.lineHeight);
         });
         listEl.appendChild(item);
       }
@@ -4470,7 +4599,7 @@
       setTimeout(() => paintActive(true), 0);   // 面板刚展开时布局未落定，下一拍再滚动
       return hit;
     }
-    return { schedule, locate, clearActive };
+    return { schedule, locate, clearActive, followCurrent };
   })();
 
   /* ---------- 通配符匹配引擎 ---------- */
@@ -4678,6 +4807,9 @@
     rs.setProperty('--read-spk-fill', t.dark ? 'rgba(242,182,77,.14)' : 'rgba(162,94,8,.13)');
     rs.setProperty('--read-anc-mark', t.dark ? '#8fb8e8' : '#1f6f8b');
     rs.setProperty('--read-anc-fill', t.dark ? 'rgba(143,184,232,.13)' : 'rgba(31,111,139,.12)');
+    /* 章节标题行：同为内容标记，按阅读底色深浅取档（与朗读行同一组琥珀色，避免和主题色错配） */
+    rs.setProperty('--read-hd-mark', t.dark ? '#f2b64d' : '#a25e08');
+    rs.setProperty('--read-hd-fill', t.dark ? 'rgba(242,182,77,.10)' : 'rgba(162,94,8,.11)');
     updateReadPad();
     if (readFontVal) readFontVal.textContent = readSettings.fontSize + 'px';
     if (readFontSeg) [...readFontSeg.children].forEach(b => b.classList.toggle('active', b.dataset.font === readSettings.font));
