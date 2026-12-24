@@ -133,10 +133,31 @@ async function main() {
       await cdp.eval(`document.getElementById('${btnId}').click(); true`, { awaitPromise: false });
       await sleep(300);
     };
-    const storedTexts = async () => cdp.eval(`(() => {
-      const m = JSON.parse(localStorage.getItem('txtreader-excerpts-v1') || '{}');
-      return Object.keys(m).flatMap(k => (m[k].entries || []).map(e => e.text));
-    })()`, { awaitPromise: false });
+    const clearExcerpts = () => cdp.eval(`new Promise((resolve) => {
+      try {
+        const r = indexedDB.open('txtreader-excerpts');
+        r.onsuccess = () => {
+          const db = r.result;
+          if (!db.objectStoreNames.contains('files')) return resolve(true);
+          const tx = db.transaction('files', 'readwrite');
+          tx.objectStore('files').clear();
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        };
+        r.onerror = () => resolve(false);
+      } catch (e) { resolve(false); }
+    })`, { awaitPromise: true });
+    const storedTexts = async () => cdp.eval(`new Promise((resolve) => {
+      const r = indexedDB.open('txtreader-excerpts');
+      r.onsuccess = () => {
+        const db = r.result;
+        if (!db.objectStoreNames.contains('files')) return resolve([]);
+        const req = db.transaction('files', 'readonly').objectStore('files').getAll();
+        req.onsuccess = () => resolve((req.result || []).flatMap(g => (g.entries || []).map(e => e.text)));
+        req.onerror = () => resolve([]);
+      };
+      r.onerror = () => resolve([]);
+    })`, { awaitPromise: true, returnByValue: true });
     // 摘录高亮的行级探针：返回含 sub 的行上、文本含 sub 的 .hlx-ch（同行可能有多条摘录高亮）
     const hlOf = (sub) => cdp.eval(`(() => {
       const row = [...document.querySelectorAll('#content .row')]
@@ -148,6 +169,11 @@ async function main() {
 
     /* ============ 准备：清历史摘录 + 开样本（排版默认开） ============ */
     await cdp.eval(`localStorage.removeItem('txtreader-excerpts-v1'); true`, { awaitPromise: false });
+    await clearExcerpts();
+    await cdp.send('Page.reload');
+    await sleep(700);
+    await cdp.waitFor(`document.getElementById('app') !== null && document.getElementById('fileInput') !== null`, { timeoutMs: 30000, label: '页面标记(清摘录后)' });
+    await sleep(300);
     await openFiles([SAMPLE]);
     await cdp.waitFor(`document.querySelector('#content .row') !== null`, { timeoutMs: 60000, label: '首屏' });
     await sleep(500);

@@ -87,10 +87,25 @@ async function main() {
     // 必须等真实页面的标记元素出现，才算导航完成。
     await cdp.waitFor(`document.getElementById('app') !== null && document.getElementById('fileInput') !== null`, { timeoutMs: 30000, label: '页面标记' });
     await sleep(300);
-    // 清残留摘录 + 重载（2026-10-10 实测踩坑）：profile 复用时上轮会话的摘录 localStorage
-    // 会让高亮 span 把文本节点切碎，selectAndAct 取到的首个 text node 只剩几个字符，
-    // setStart/setEnd 直接 IndexSizeError —— 用例 0 必须在干净状态下开样本
+    // 清残留摘录（IndexedDB 'txtreader-excerpts'）+ 旧 localStorage + 重载：
+    // profile 复用时上轮摘录会让高亮 span 把文本节点切碎，selectAndAct 的首个 text node
+    // 只剩几个字符，setStart/setEnd 会 IndexSizeError —— 用例 0 必须在干净状态下开样本
+    const clearExcerpts = () => cdp.eval(`new Promise((resolve) => {
+      try {
+        const r = indexedDB.open('txtreader-excerpts');
+        r.onsuccess = () => {
+          const db = r.result;
+          if (!db.objectStoreNames.contains('files')) return resolve(true);
+          const tx = db.transaction('files', 'readwrite');
+          tx.objectStore('files').clear();
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        };
+        r.onerror = () => resolve(false);
+      } catch (e) { resolve(false); }
+    })`, { awaitPromise: true });
     await cdp.eval(`localStorage.removeItem('txtreader-excerpts-v1'); true`, { awaitPromise: false });
+    await clearExcerpts();
     await cdp.send('Page.reload');
     await cdp.waitFor(`document.readyState === 'complete'`, { timeoutMs: 30000 });
     await cdp.waitFor(`document.getElementById('app') !== null && document.getElementById('fileInput') !== null`, { timeoutMs: 30000, label: '页面标记(重载后)' });
@@ -153,7 +168,21 @@ async function main() {
     const exCount1 = await cdp.eval(`document.getElementById('exCount').textContent`, { awaitPromise: false });
     check('摘录面板计数 +1', exCount1 === '1', 'exCount=' + exCount1);
     const hlText = await cdp.eval(`document.querySelector('#content .hlx-ch').textContent`, { awaitPromise: false });
-    const stored = await cdp.eval(`(() => { const m = JSON.parse(localStorage.getItem('txtreader-excerpts-v1') || '{}'); const ks = Object.keys(m); return { keys: ks.length, first: m[ks[0]] && m[ks[0]].entries[0] && m[ks[0]].entries[0].text }; })()`, { awaitPromise: false });
+    const stored = await cdp.eval(`new Promise((resolve) => {
+      const r = indexedDB.open('txtreader-excerpts');
+      r.onsuccess = () => {
+        const db = r.result;
+        if (!db.objectStoreNames.contains('files')) return resolve({ keys: 0, first: undefined });
+        const tx = db.transaction('files', 'readonly');
+        const req = tx.objectStore('files').getAll();
+        req.onsuccess = () => {
+          const vals = req.result || [];
+          resolve({ keys: vals.length, first: vals[0] && vals[0].entries && vals[0].entries[0] && vals[0].entries[0].text });
+        };
+        req.onerror = () => resolve({ keys: 0, first: undefined });
+      };
+      r.onerror = () => resolve({ keys: 0, first: undefined });
+    })`, { awaitPromise: true, returnByValue: true });
     check('存储里 text 与高亮文本一致', stored.first === hlText, JSON.stringify(stored.first).slice(0, 40));
     // 真重开（先清空文件列表再重开 —— setFileInputFiles 同路径文件会被 addFiles 去重，走不到 openFile）
     await cdp.eval(`document.getElementById('clearFilesBtn').click(); true`, { awaitPromise: false });
@@ -249,13 +278,18 @@ async function main() {
     await sleep(400);
     const goneMarked = await cdp.eval(`document.getElementById('exList').textContent.indexOf('文件已移除') >= 0`, { awaitPromise: false });
     check('文件关闭后面板标「文件已移除」', goneMarked === true);
-    // 清掉判据 1/2 留下的 sample 摘录，让本判据的分组数可精确断言（只动测试数据，不动产品）
-    await cdp.eval(`localStorage.removeItem('txtreader-excerpts-v1'); true`, { awaitPromise: false });
+    // 清掉判据 1/2 留下的 sample 摘录，让本判据的分组数可精确断言（只动测试数据，不动产品）；
+    // 摘录现在存 IndexedDB，清空后重载让页面内存镜像一起重置。
+    await clearExcerpts();
+    await cdp.send('Page.reload');
+    await sleep(700);
+    await cdp.waitFor(`document.getElementById('app') !== null && document.getElementById('fileInput') !== null`, { timeoutMs: 30000, label: '页面标记(清摘录后)' });
+    await sleep(300);
     await openFiles(pair);          // 两个同尺寸文件
     await waitForRows();
     await sleep(500);
     // 文件 A：选中独特句加高亮
-    await selectAndAct(4, 0, 12, 'selHlBtn');
+    await selectAndAct(8, 0, 12, 'selHlBtn');
     const uniqA = '甲unique甲';
     // 切到文件 B（文件列表第 2 项）
     await cdp.eval(`document.querySelectorAll('#fileList .list-item')[1].click(); true`, { awaitPromise: false });
@@ -264,7 +298,7 @@ async function main() {
     check('已切到文件 B', path.basename(nameB) === 'd-pair-b.txt', nameB);
     // B 走「摘录」路径：stub 掉 prompt（无头下阻塞对话框），顺带验证备注随摘录落库
     await cdp.eval(`window.prompt = () => '测试备注内容'; true`, { awaitPromise: false });
-    await selectAndAct(4, 0, 12, 'selExBtn');
+    await selectAndAct(8, 0, 12, 'selExBtn');
     // 导出并校验两个文件的摘录各归各
     const md2 = await cdp.eval(`(async () => {
       let captured = null;

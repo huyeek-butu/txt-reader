@@ -1295,7 +1295,7 @@
 
       <div class="ctrl-group">
         <div class="ctrl">
-          <label>编码</label>
+          <label for="encSelect">编码</label>
           <select id="encSelect" title="手动切换编码（自动检测后可在此覆盖）">
             <option value="gbk">GBK</option>
             <option value="big5">Big5</option>
@@ -1303,14 +1303,14 @@
           </select>
         </div>
         <div class="ctrl">
-          <label>换行</label>
-          <div class="seg" id="wrapSeg">
+          <label id="wrapLabel">换行</label>
+          <div aria-labelledby="wrapLabel" class="seg" id="wrapSeg" role="group">
             <button class="active" data-wrap="1">自动</button>
             <button data-wrap="0">不换行</button>
           </div>
         </div>
         <div class="ctrl">
-          <label>字号</label>
+          <label for="fontSelect">字号</label>
           <select id="fontSelect">
             <option value="14">14px</option>
             <option value="16">16px</option>
@@ -1326,8 +1326,8 @@
 
       <div class="ctrl-group">
         <div class="ctrl">
-          <label>主题</label>
-          <div aria-label="主题切换" class="seg" id="themeSeg" role="group">
+          <label id="themeLabel">主题</label>
+          <div aria-labelledby="themeLabel" class="seg" id="themeSeg" role="group">
             <button aria-label="明亮护眼主题" data-theme="light" title="明亮护眼 · 暖纸感减蓝光">☀ 亮</button>
             <button aria-label="暗色护眼主题" data-theme="dark" title="暗色护眼 · 非纯黑柔对比">🌙 暗</button>
             <button aria-label="跟随系统" data-theme="system" title="跟随系统">⚙ 系统</button>
@@ -1459,7 +1459,7 @@
                   <div class="help-title">TXT 阅读器</div>
                   <div class="help-sub">浏览器端中文长文本阅读工具 · 项目 / 搜索 / 翻页</div>
                 </div>
-                <div class="help-version">v1.33</div>
+                <div class="help-version" id="helpVersion">v1.34</div>
               </div>
 
               <div class="help-section">
@@ -1569,7 +1569,7 @@
         <button class="btn-icon" id="clearProgressBtn" title="清除所有文件的阅读进度记录">🗑 清除进度</button>
         <button class="btn-icon" id="autoPlay" title="自动翻页（空格）">▶| 自动翻页 (空格)</button>
         <span class="speed-box">
-          <label>每页</label>
+          <label for="speedInput">每页</label>
           <input id="speedInput" max="90" min="15" step="5" type="number" value="30">
           <span id="speedVal">30s/页</span>
         </span>
@@ -1592,8 +1592,8 @@
 
   <!-- 纯净阅读模式控制条 -->
   <div class="read-bar" hidden id="readBar">
-    <div class="grp">
-      <label>字号</label>
+    <div aria-labelledby="readFontLabel" class="grp" role="group">
+      <label id="readFontLabel">字号</label>
       <button id="readFontMinus" title="减小字号" type="button">A−</button>
       <span id="readFontVal" style="min-width:38px; text-align:center; font-weight:600; font-size:13px; font-variant-numeric:tabular-nums">20px</span>
       <button id="readFontPlus" title="增大字号" type="button">A＋</button>
@@ -1607,8 +1607,8 @@
       </div>
     </div>
     <span class="sep"></span>
-    <div class="grp">
-      <label>宽度</label>
+    <div aria-labelledby="readWidthLabel" class="grp" role="group">
+      <label id="readWidthLabel">宽度</label>
       <div class="seg" id="readWidthSeg">
         <button data-width="narrow" type="button">窄</button>
         <button class="active" data-width="medium" type="button">中</button>
@@ -1616,8 +1616,8 @@
       </div>
     </div>
     <span class="sep"></span>
-    <div class="grp">
-      <label>背景</label>
+    <div aria-labelledby="readBgLabel" class="grp" role="group">
+      <label id="readBgLabel">背景</label>
       <div class="swatches" id="readSwatches"></div>
     </div>
     <span class="sep"></span>
@@ -1646,7 +1646,7 @@
 
   <!-- toast 必须放在主脚本之前：脚本顶层就以 $('toast') 取引用，
        元素若在脚本之后，引用会是 null，showToast 全部静默抛 TypeError（v1 起的隐性缺陷，2026-10-10 PLAN-D 开工时实测发现并修复） -->
-  <div class="toast" id="toast"></div>
+  <div aria-atomic="true" aria-live="polite" class="toast" id="toast" role="status"></div>
   <!-- 选中浮动工具条（PLAN-D）：选区出现时定位显示；mousedown 阻止默认以保住选区 -->
   <div class="sel-bar" id="selBar">
     <button id="selHlBtn" title="高亮并记入摘录">🖍 高亮</button>
@@ -1659,6 +1659,17 @@
 (function () {
   /* ---------- DOM ---------- */
   const $ = (id) => document.getElementById(id);
+  const APP_VERSION = 'v1.34';   // 版本单一真源：帮助卡片由脚本回填，改版本只改这里
+  /* 统一错误入口：吞错至少留痕（console.warn）；用户可感知的失败按需 toast。
+     用途：存储读写、朗读引擎调用、事件派发等不应因单点异常打断主流程的路径。 */
+  function safe(fn, ctx, opt) {
+    try { return fn(); }
+    catch (e) {
+      console.warn('[' + ctx + ']', e);
+      if (opt && opt.toast && typeof showToast === 'function') showToast(opt.toast);
+      return opt && 'fallback' in opt ? opt.fallback : undefined;
+    }
+  }
   // 动效降级：系统开启「减少动态效果」时，程序化平滑滚动改为瞬时跳转
   const reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   const scrollBehavior = () => (reduceMotion && reduceMotion.matches) ? 'auto' : 'smooth';
@@ -1691,6 +1702,8 @@
   const matchInfo  = $('matchInfo');
   const clearFilesBtn = $('clearFilesBtn');
   const toast = $('toast');
+  const helpVersionEl = $('helpVersion');
+  if (helpVersionEl) helpVersionEl.textContent = APP_VERSION;
   const pageInfo   = $('pageInfo');
   const prevPageBtn= $('prevPage');
   const nextPageBtn= $('nextPage');
@@ -1889,7 +1902,7 @@
       try {
         new TextDecoder('utf-8', { fatal: true }).decode(sample, { stream: truncated });
         return true;
-      } catch (e) {}
+      } catch (e) { /* 非法 UTF-8 → 走下方容错路径 */ }
       let lenient = '';
       try { lenient = new TextDecoder('utf-8', { fatal: false }).decode(sample, { stream: truncated }); } catch (e) { return false; }
       const s = scoreText(lenient);
@@ -2381,8 +2394,8 @@
   const RULER_H = 26;
   let rulerDrag = false;   // 拖动中：仅移动标记与边界虚线，不同步重排；松开后才生效
 
-  try { state.wrapCol = parseInt(localStorage.getItem('txtreader-wrapcol'), 10) || 0; } catch (e) {}
-  function persistWrapCol() { try { localStorage.setItem('txtreader-wrapcol', String(state.wrapCol)); } catch (e) {} }
+  state.wrapCol = safe(() => parseInt(localStorage.getItem('txtreader-wrapcol'), 10) || 0, 'wrapcol.load', { fallback: 0 });
+  function persistWrapCol() { safe(() => localStorage.setItem('txtreader-wrapcol', String(state.wrapCol)), 'wrapcol.save', { toast: '列宽设置保存失败' }); }
 
   // 标尺几何：unit = 全角字宽（列宽）；contentLeft = 正文起点 x；maxCols = 视口自然宽度对应列数
   function rulerGeo() {
@@ -2513,7 +2526,8 @@
     const avail = state.visualRows.length;
     return avail ? Math.min(i, avail - 1) : 0;
   }
-  function escapeHtml(s) { return s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+  const HTML_ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => HTML_ESC[c]); }
 
   /* ====================================================================
    * 简单排版模块（可复用）
@@ -2859,7 +2873,7 @@
     let gen = 0;
     const listeners = { change: [], state: [] };
 
-    const emit = (k) => { listeners[k].forEach((fn) => { try { fn(); } catch (e) {} }); };
+    const emit = (k) => { listeners[k].forEach((fn) => { safe(fn, 'speak.listener.' + k); }); };
 
     /* ---------- 语音列表 ---------- */
     function zhScore(v) {
@@ -2984,7 +2998,7 @@
     function cancelAll() {
       gen++;
       nextPre = null;
-      try { synth.cancel(); } catch (e) {}
+      safe(() => synth.cancel(), 'tts.cancel');
       clearTimers();
     }
     function schedule(ms) {
@@ -3045,7 +3059,7 @@
         // 高亮与索引以 onstart 为准：预排队的块此刻才成为「当前块」
         idx = i; cur = item; nextPre = null; deadline = 0;
         emit('change');
-        try { scrollToCurrent(); } catch (e) {}
+        safe(scrollToCurrent, 'speak.scroll');
         tickSave();
         if (paused) return;                            // 暂停中：只同步高亮，恢复时再补排队
         armWatchdog(item);
@@ -3092,7 +3106,7 @@
       cur = item;
       deadline = 0;
       emit('change');                                  // 先亮高亮，避免声音先到
-      try { scrollToCurrent(); } catch (e) {}
+      safe(scrollToCurrent, 'speak.scroll');
       tickSave();
       enqueue(idx, false);
     }
@@ -3173,7 +3187,7 @@
       if (!playing || paused) return;
       paused = true;
       deadline = 0;                                   // 暂停期间不判超时
-      try { synth.pause(); } catch (e) {}
+      safe(() => synth.pause(), 'tts.pause');
       savePos();
       emit('state');
     }
@@ -3182,7 +3196,7 @@
       paused = false;
       emit('state');
       // 原生 resume 后若引擎未续播，看门狗会兜底重启；先给一次机会
-      try { synth.resume(); } catch (e) {}
+      safe(() => synth.resume(), 'tts.resume');
       // 暂停期间 onstart 里跳过的预排队在此补上，恢复后依旧是无缝衔接
       if (cur) { armWatchdog(cur); lookahead(); }
       else schedule(4);
@@ -3241,7 +3255,7 @@
           while (keys.length > SPEAK_MAX) delete map[keys.shift()];
         }
         localStorage.setItem(SPEAK_KEY, JSON.stringify(map));
-      } catch (e) {}
+      } catch (e) { console.warn('[speak.savePos]', e); }
     }
     function loadPos() {
       const key = speakKey();
@@ -3250,7 +3264,7 @@
         const map = JSON.parse(localStorage.getItem(SPEAK_KEY) || '{}');
         const p = map[key];
         if (p && typeof p.idx === 'number') return p;
-      } catch (e) {}
+      } catch (e) { console.warn('[speak.loadPos]', e); }
       return null;
     }
     // 打开文件后调用：把上次念到的句子恢复为「待读位置」（不自动开念）。
@@ -3447,31 +3461,64 @@
     const id = state.fileId || (state.bytes ? fileFingerprint(state.bytes) : '');
     return (state.filePath || state.fileName) + '|' + state.fileName + '|' + id;
   }
-  function loadProgress() {
-    const key = progressKey();
-    if (!key) return null;
-    try {
-      const map = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}');
-      const p = map[key];
-      if (p && typeof p.page === 'number') return p;
-    } catch (e) {}
-    return null;
-  }
-  // 将进度写入指定 key，并维护「最多 10 个」容量（LRU：按 ts 升序淘汰最早）
-  function writeProgress(key, page, enc) {
-    if (!key || page < 1) return;
-    try {
-      let map = {};
-      const raw = localStorage.getItem(PROGRESS_KEY);
-      if (raw) map = JSON.parse(raw);
-      map[key] = { page: page, enc: enc || state.enc, ts: Date.now() };
+  /* 进度存储：所有读写/淘汰只经这一处（P1-1）
+     - 读取损坏的 JSON 自动降级为空表并留痕
+     - 写入合并 + 按 ts 淘汰到 PROGRESS_MAX 条，writeProgress 与 flushSave 共用同一套逻辑 */
+  const progressStore = {
+    loadAll() {
+      try {
+        const map = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}');
+        return (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
+      } catch (e) {
+        console.warn('[progress.load]', e);
+        return {};
+      }
+    },
+    evict(map) {
       const keys = Object.keys(map);
       if (keys.length > PROGRESS_MAX) {
         keys.sort((a, b) => (map[a].ts || 0) - (map[b].ts || 0));
         while (keys.length > PROGRESS_MAX) delete map[keys.shift()];
       }
-      localStorage.setItem(PROGRESS_KEY, JSON.stringify(map));
-    } catch (e) {}
+      return map;
+    },
+    // items: [{ key, page, enc, ts? }]
+    save(items) {
+      if (!items || !items.length) return true;
+      const map = this.loadAll();
+      const baseTs = Date.now();
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        if (!it || !it.key || !(it.page >= 1)) continue;
+        map[it.key] = { page: it.page, enc: it.enc || state.enc, ts: it.ts || (baseTs + i) };
+      }
+      this.evict(map);
+      try {
+        localStorage.setItem(PROGRESS_KEY, JSON.stringify(map));
+        return true;
+      } catch (e) {
+        console.warn('[progress.save]', e);
+        showToast('进度保存失败，请稍后重试');
+        return false;
+      }
+    },
+    get(key) {
+      if (!key) return null;
+      const p = this.loadAll()[key];
+      return (p && typeof p.page === 'number') ? p : null;
+    },
+    clear() {
+      localStorage.removeItem(PROGRESS_KEY);
+      localStorage.removeItem('txtreader-progress');
+    }
+  };
+  function loadProgress() {
+    const key = progressKey();
+    return key ? progressStore.get(key) : null;
+  }
+  function writeProgress(key, page, enc) {
+    if (!key || !(page >= 1)) return;
+    progressStore.save([{ key: key, page: page, enc: enc || state.enc, ts: Date.now() }]);
   }
   function saveProgress(page) {
     const key = progressKey();
@@ -3486,41 +3533,17 @@
     saveProgressTimer = setTimeout(flushSave, 400);
   }
   // 关闭页面 / 切到后台 / 切换文件前，把节流尚未落盘的进度立即写入。
-  // 以「文件 key」为维度批量写入，杜绝多文件切换时互相覆盖、导致部分文件进度丢失（原 shared pendingSave 会串号）。
+  // pendingProgress 以「文件 key」为维度批量收集，一次交给 progressStore.save 合并淘汰。
   function flushSave() {
     if (saveProgressTimer) { clearTimeout(saveProgressTimer); saveProgressTimer = null; }
     if (pendingProgress.size === 0) { updateRestoreBtn(); return; }
-    try {
-      const toSave = [];
-      pendingProgress.forEach((item, key) => {
-        if (item && item.page >= 1) {
-          toSave.push({ key, page: item.page, enc: item.enc });
-        }
-      });
-      pendingProgress.clear();
-      let map = {};
-      const raw = localStorage.getItem(PROGRESS_KEY);
-      if (raw) {
-        try { map = JSON.parse(raw); } catch (e) { map = {}; }
-      }
-      let baseTs = Date.now();
-      for (let i = 0; i < toSave.length; i++) {
-        const item = toSave[i];
-        map[item.key] = { page: item.page, enc: item.enc, ts: baseTs + i };
-      }
-      const allKeys = Object.keys(map);
-      if (allKeys.length > PROGRESS_MAX) {
-        allKeys.sort((a, b) => (map[a].ts || 0) - (map[b].ts || 0));
-        while (allKeys.length > PROGRESS_MAX) {
-          delete map[allKeys.shift()];
-        }
-      }
-      localStorage.setItem(PROGRESS_KEY, JSON.stringify(map));
-      updateRestoreBtn();
-    } catch (e) {
-      console.error('进度保存失败:', e);
-      showToast('进度保存失败，请稍后重试');
-    }
+    const toSave = [];
+    pendingProgress.forEach((item, key) => {
+      if (item && item.page >= 1) toSave.push({ key: key, page: item.page, enc: item.enc });
+    });
+    pendingProgress.clear();
+    progressStore.save(toSave);
+    updateRestoreBtn();
   }
   function showToast(msg) {
     toast.textContent = msg;
@@ -3566,13 +3589,12 @@
   // 清除所有文件的阅读进度记录（含旧版本遗留的脏数据），并同步按钮状态
   function clearAllProgress() {
     try {
-      localStorage.removeItem(PROGRESS_KEY);
-      localStorage.removeItem('txtreader-progress');
+      safe(() => progressStore.clear(), 'progress.clear', { toast: '清除进度失败，请检查浏览器存储权限' });
       pendingProgress.clear();
       updateRestoreBtn();
       showToast('已清除所有阅读进度记录');
     } catch (e) {
-      console.error('清除进度失败:', e);
+      console.warn('[progress.clear]', e);
       showToast('清除进度失败，请检查浏览器存储权限');
     }
   }
@@ -3739,8 +3761,10 @@
       return n.includes(wq) || p.includes(wq);
     });
     if (!items.length) { fileListEl.innerHTML = '<div class="empty-list">' + (project.files.length ? '无匹配文件' : '尚未载入文件') + '</div>'; return; }
+    const indexByFile = new Map();
+    for (let i = 0; i < project.files.length; i++) indexByFile.set(project.files[i], i);
     for (const f of items) {
-      const idx = project.files.indexOf(f);
+      const idx = indexByFile.get(f);
       const key = favKeyForFile(f);
     const fav = isFavKey(key);
     const div = document.createElement('div');
@@ -3811,16 +3835,48 @@
     buildFavList();
   }
 
+  /* 打开文件：单文件失败隔离 + 体积上限（P0-3）
+     - > 200MB 直接拒绝，避免一次性读入导致 OOM
+     - > 50MB 先确认
+     - Promise.allSettled + 逐文件 try/catch：失败文件汇总提示，不连累其余文件 */
+  const FILE_HARD_LIMIT = 200 * 1024 * 1024;
+  const FILE_WARN_LIMIT = 50 * 1024 * 1024;
+  function fmtSize(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
   async function addFiles(fileList) {
     const arr = Array.from(fileList).filter(f => /\.txt$/i.test(f.name) || f.type === 'text/plain');
     if (!arr.length) return;
-    const reads = arr.map(async (f) => {
-      const buf = await f.arrayBuffer();
-      return { name: f.name, path: f.webkitRelativePath || f.name, bytes: new Uint8Array(buf) };
+    const failed = [];
+    const tooBig = [];
+    const accepted = [];
+    for (const f of arr) {
+      if (f.size > FILE_HARD_LIMIT) { tooBig.push(f.name + '（' + fmtSize(f.size) + '）'); continue; }
+      if (f.size > FILE_WARN_LIMIT && !window.confirm('「' + f.name + '」有 ' + fmtSize(f.size) + '，打开可能占用大量内存并导致卡顿。仍要打开吗？')) continue;
+      accepted.push(f);
+    }
+    if (tooBig.length) showToast('已跳过超过 200 MB 的文件：' + tooBig.slice(0, 3).join('、') + (tooBig.length > 3 ? ' 等 ' + tooBig.length + ' 个' : ''));
+    if (!accepted.length) return;
+    const reads = accepted.map(async (f) => {
+      try {
+        const buf = await f.arrayBuffer();
+        return { ok: true, entry: { name: f.name, path: f.webkitRelativePath || f.name, bytes: new Uint8Array(buf) } };
+      } catch (e) {
+        console.warn('[file.read]', f.name, e);
+        return { ok: false, name: f.name, reason: (e && e.message) || '读取失败' };
+      }
     });
-    const entries = await Promise.all(reads);
+    const results = await Promise.allSettled(reads);
+    const entries = [];
+    results.forEach((r, i) => {
+      if (r.status === 'fulfilled' && r.value.ok) entries.push(r.value.entry);
+      else {
+        const name = (r.status === 'fulfilled' && r.value.name) || accepted[i].name;
+        const reason = (r.status === 'fulfilled' && r.value.reason) || (r.reason && r.reason.message) || '读取失败';
+        failed.push(name + '（' + reason + '）');
+      }
+    });
     const seen = new Set(project.files.map(x => x.path));
     for (const e of entries) { if (!seen.has(e.path)) { project.files.push(e); seen.add(e.path); } }
+    if (failed.length) showToast(failed.length + ' 个文件读取失败：' + failed.slice(0, 3).join('、') + (failed.length > 3 ? ' 等' : ''));
     if (activeIndex < 0 && project.files.length) openFile(0);
     else { buildFileList(fileSearch.value); buildFavList(); }
   }
@@ -3865,6 +3921,8 @@
     fileCount.textContent = '0';
     buildFileList('');
     buildFavList();
+    cancelSearchRun();
+    searchMatches = [];
     searchListEl.innerHTML = '<div class="empty-list">尚未载入文件</div>';
     searchCount.textContent = '0';
     currentMatchIndex = -1; currentMatchLine = -1; currentMatchStart = -1; currentMatchEnd = -1;
@@ -3875,7 +3933,7 @@
     updateRestoreBtn();   // 清空后无进度，禁用「恢复进度」按钮
     updateExportBtn();    // 无文件则禁用导出按钮
     updateSpeakUI();      // 无文件则禁用朗读入口
-    Ex.onClose();         // 清空摘录面板（摘录数据仍保留在 localStorage，重新打开同文件即回来）
+    Ex.onClose();         // 清空摘录面板（摘录数据仍保留在 IndexedDB，重新打开同文件即回来）
   }
 
   /* ============================================================================
@@ -4154,48 +4212,160 @@
   let currentMatchStart = -1; // 当前高亮在逻辑行中的起始字符位置
   let currentMatchEnd = -1;     // 当前高亮在逻辑行中的结束字符位置（不含）
   let lastQuery = '';           // 上一次搜索词，避免重复重建列表导致索引被重置
+  let searchToken = 0;          // 搜索代际令牌：新输入 / 换文件 / 重排立即作废旧扫描
+  let searchDone = true;        // true = 当前结果已完整产出
+  let searchInFlight = null;    // 进行中的搜索 Promise（triggerSearch 等它完成）
+  const SEARCH_SLICE_MS = 12;   // 每片扫描/渲染的时间预算，避免长任务卡住主线程
 
   /* ============================================================================
    * 摘录模块（PLAN-2026-1001-D · 标注摘录与知识库导出）
-   * 数据模型：{ id, text, note, createdAt, li0 }（存 localStorage）
+   * 数据模型：{ id, text, note, createdAt, li0 }（存 IndexedDB）
    *   - text：捕获时的逻辑行文本快照（跨行以 \n 连接）—— 展示与导出都以它为准，
    *     后续排版规则再怎么变都不影响内容（§5「原文快照」）；
    *   - li0：捕获时的逻辑行号，仅作重定位时「选哪个重复命中」的提示，不作定位依据。
    * 定位 = 文本重解析（在 state.lines 里找回摘录首段所在行，选距 li0 最近者）：
    *   排版开关 / 重开文件 / 分片补齐后行号漂移都不影响 —— 满足验收
    *   「关闭排版 / 重新打开文件后摘录定位不漂移」与 §5「不依赖排版后行号」。
-   * 存储：'txtreader-excerpts-v1'，key 与进度 key 同构（路径|文件名|内容指纹）——
-   *   同内容不同文件不串档（§5）；与进度分属两个命名空间，互不淘汰。
+   * 存储：IndexedDB 'txtreader-excerpts' / store 'files'，按 key（路径|文件名|内容指纹）分键
+   *   只 upsert 变更文件的摘录组（P1-3）；旧版 localStorage 'txtreader-excerpts-v1' 首次启动时
+   *   自动迁移并清空。key 与进度 key 同构（同内容不同文件不串档）；与进度分属两个命名空间。
    * 高亮：resolveAll() 把每条摘录解析成逐行区间表 hlMap（li -> [s,e) 行内偏移），
    *   render() 按 vr 查表走 renderRowSegs 分层渲染。
    * ==========================================================================*/
   const Ex = (() => {
-    const EX_STORE_KEY = 'txtreader-excerpts-v1';
+    const EX_STORE_KEY = 'txtreader-excerpts-v1';       // 旧版 localStorage 单键，仅用于一次性迁移
+    const EX_DB_NAME = 'txtreader-excerpts';
+    const EX_DB_STORE = 'files';
     const RESOLVE_SIG = () => state.lines.length + '|' + state.layoutDone + '|' + decodeVersion;
-    let store = {};               // key -> { name, path, entries: [] }
-    let curKey = null;
-    let curEntries = null;
-    let hlMap = new Map();        // li -> [[s,e), ...]（行内偏移，升序）
-    let lastSig = '';             // 上次解析时的行状态签名（幂等，避免搜索等高频路径重复全量扫描）
-    let seq = 0;
-
     function keyOf(name, path, fileId) { return (path || name) + '|' + name + '|' + (fileId || ''); }
     function currentKey() {
       if (!state.fileName) return null;
       const id = state.fileId || (state.bytes ? fileFingerprint(state.bytes) : '');
       return keyOf(state.fileName, state.filePath, id);
     }
-    function loadStore() {
-      try {
-        store = JSON.parse(localStorage.getItem(EX_STORE_KEY) || '{}');
-        if (!store || typeof store !== 'object' || Array.isArray(store)) store = {};
-      } catch (e) { store = {}; }
-    }
-    function saveStore() {
-      try { localStorage.setItem(EX_STORE_KEY, JSON.stringify(store)); return true; }
-      catch (e) { showToast('摘录保存失败：浏览器存储已满 —— 请先导出并清理旧摘录'); return false; }
-    }
+    let store = {};               // key -> { name, path, entries: [] }（内存镜像，启动时从 IndexedDB 载入）
+    let curKey = null;
+    let curEntries = null;
+    let hlMap = new Map();        // li -> [[s,e), ...]（行内偏移，升序）
+    let lastSig = '';             // 上次解析时的行状态签名（幂等，避免搜索等高频路径重复全量扫描）
+    let seq = 0;
+    let ready = false;
 
+    /* ---------- IndexedDB 持久化（按文件 key 分键，只 upsert 当前文件） ---------- */
+    let exDbPromise = null;
+    function exDb() {
+      if (!window.indexedDB) return Promise.resolve(null);
+      if (exDbPromise) return exDbPromise;
+      exDbPromise = new Promise((resolve) => {
+        try {
+          const req = indexedDB.open(EX_DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(EX_DB_STORE)) db.createObjectStore(EX_DB_STORE);
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => { console.warn('[excerpts.db] open failed', req.error); resolve(null); };
+          req.onblocked = () => resolve(null);
+        } catch (e) { console.warn('[excerpts.db]', e); resolve(null); }
+      });
+      return exDbPromise;
+    }
+    function exPut(key, group) {
+      return exDb().then((db) => new Promise((resolve) => {
+        if (!db) return resolve(false);
+        try {
+          const tx = db.transaction(EX_DB_STORE, 'readwrite');
+          tx.objectStore(EX_DB_STORE).put({ name: group.name || '', path: group.path || '', entries: group.entries || [] }, key);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => { console.warn('[excerpts.put]', tx.error); resolve(false); };
+          tx.onabort = () => { console.warn('[excerpts.put]', tx.error); resolve(false); };
+        } catch (e) { console.warn('[excerpts.put]', e); resolve(false); }
+      }));
+    }
+    function exGetAll() {
+      return exDb().then((db) => new Promise((resolve) => {
+        if (!db) return resolve([]);
+        try {
+          const tx = db.transaction(EX_DB_STORE, 'readonly');
+          const os = tx.objectStore(EX_DB_STORE);
+          const kreq = os.getAllKeys();
+          const vreq = os.getAll();
+          tx.oncomplete = () => {
+            const keys = kreq.result || [], vals = vreq.result || [];
+            const out = [];
+            for (let i = 0; i < keys.length; i++) out.push({ key: String(keys[i]), group: vals[i] });
+            resolve(out);
+          };
+          tx.onerror = () => resolve([]);
+        } catch (e) { resolve([]); }
+      }));
+    }
+    // 单个文件的摘录组异步落盘（串行队列，避免同一 key 的写乱序）；失败回滚内存并提示
+    let writeChain = Promise.resolve();
+    function persistGroup(key, group, rollback) {
+      writeChain = writeChain.then(() => exPut(key, group)).then((ok) => {
+        if (!ok) {
+          if (rollback) rollback();
+          showToast('摘录保存失败：浏览器存储不可用或空间已满');
+        }
+        return ok;
+      });
+      return writeChain;
+    }
+    function normalizeGroup(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      return {
+        name: String(raw.name || ''),
+        path: String(raw.path || ''),
+        entries: Array.isArray(raw.entries) ? raw.entries.filter((e) => e && typeof e.id === 'string' && typeof e.text === 'string') : []
+      };
+    }
+    function mergeGroup(key, raw) {
+      const inc = normalizeGroup(raw);
+      if (!inc) return store[key] || null;
+      const cur = store[key];
+      if (!cur) { store[key] = inc; return inc; }
+      if (!cur.name) cur.name = inc.name;
+      if (!cur.path) cur.path = inc.path;
+      const ids = new Set(cur.entries.map((e) => e.id));
+      for (const e of inc.entries) if (!ids.has(e.id)) cur.entries.push(e);
+      return cur;
+    }
+    function loadLegacy() {
+      try {
+        const raw = localStorage.getItem(EX_STORE_KEY);
+        if (!raw) return null;
+        const obj = JSON.parse(raw);
+        return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : null;
+      } catch (e) { console.warn('[excerpts.legacy]', e); return null; }
+    }
+    // 启动载入：IndexedDB 全量 → 合并旧 localStorage 数据并迁移 → 刷新当前文件摘录
+    function init() {
+      return exGetAll().then(async (rows) => {
+        for (const row of rows) mergeGroup(row.key, row.group);
+        const legacy = loadLegacy();
+        if (legacy) {
+          let allOk = true;
+          for (const k of Object.keys(legacy)) {
+            const merged = mergeGroup(k, legacy[k]);
+            if (!merged) continue;
+            const ok = await exPut(k, merged);
+            if (!ok) allOk = false;
+          }
+          if (allOk) safe(() => localStorage.removeItem(EX_STORE_KEY), 'excerpts.migrate.cleanup');
+          else console.warn('[excerpts.migrate] 旧摘录写入 IndexedDB 失败，保留 localStorage 数据');
+        }
+        ready = true;
+        if (curKey) {
+          if (!store[curKey]) store[curKey] = { name: state.fileName || '', path: state.filePath || state.fileName || '', entries: [] };
+          curEntries = store[curKey].entries;
+          lastSig = '';
+          if (state.lines.length) resolveAll();
+        }
+        renderPanel();
+        if (state.bytes) safe(() => render(), 'excerpts.init.render');
+      });
+    }
     /* ---------- 定位（文本重解析） ---------- */
     // 找出所有包含 part 的行，取距 hint 最近者（同句在文中重复出现时回到原文附近）
     function findLineContaining(part, hint) {
@@ -4265,8 +4435,12 @@
         createdAt: Date.now(), li0: ranges[0].li,
       };
       curEntries.push(en);
-      if (!saveStore()) { curEntries.pop(); return null; }
       lastSig = ''; resolveAll(); renderPanel(); render();
+      persistGroup(curKey, store[curKey], () => {
+        const i = curEntries.indexOf(en);
+        if (i >= 0) curEntries.splice(i, 1);
+        lastSig = ''; resolveAll(); renderPanel(); render();
+      });
       return en;
     }
     function remove(id) {
@@ -4274,14 +4448,20 @@
       const i = curEntries.findIndex((x) => x.id === id);
       if (i < 0) return;
       const removed = curEntries.splice(i, 1)[0];
-      if (!saveStore()) { curEntries.splice(i, 0, removed); return; }
       lastSig = ''; resolveAll(); renderPanel(); render();
+      persistGroup(curKey, store[curKey], () => {
+        curEntries.splice(i, 0, removed);
+        lastSig = ''; resolveAll(); renderPanel(); render();
+      });
     }
     function clearCurrent() {
       if (!curEntries || !curEntries.length) return;
       const backup = curEntries.splice(0, curEntries.length);
-      if (!saveStore()) { curEntries.push.apply(curEntries, backup); return; }
       lastSig = ''; hlMap = new Map(); renderPanel(); render();
+      persistGroup(curKey, store[curKey], () => {
+        curEntries.push.apply(curEntries, backup);
+        lastSig = ''; resolveAll(); renderPanel(); render();
+      });
     }
 
     /* ---------- 跳转 ---------- */
@@ -4416,13 +4596,17 @@
 
     /* ---------- 生命周期钩子 ---------- */
     function onOpen() {
-      loadStore();
       curKey = currentKey();
       if (!curKey) { curEntries = null; hlMap = new Map(); lastSig = ''; renderPanel(); return; }
       if (!store[curKey]) store[curKey] = { name: state.fileName, path: state.filePath || state.fileName, entries: [] };
-      else if (!store[curKey].entries) store[curKey].entries = [];
+      else {
+        if (!store[curKey].entries) store[curKey].entries = [];
+        if (!store[curKey].name) store[curKey].name = state.fileName;
+      }
       curEntries = store[curKey].entries;
-      lastSig = ''; resolveAll(); renderPanel();
+      lastSig = '';
+      if (ready) resolveAll();
+      renderPanel();
     }
     function onClose() { curKey = null; curEntries = null; hlMap = new Map(); lastSig = ''; renderPanel(); }
     // 排版开关 / 分片补齐完成后行集合变了 → 重新定位（幂等；render 由调用方的既有流程带出）
@@ -4430,6 +4614,8 @@
       if (!curEntries) return;
       lastSig = ''; resolveAll(); renderPanel();
     }
+
+    safe(() => { init().catch((e) => console.warn('[excerpts.init]', e)); }, 'excerpts.init');
 
     return {
       onOpen, onClose, onLinesChanged, addFromSelection, remove, clearCurrent,
@@ -4628,66 +4814,144 @@
     const cur = currentMatchIndex >= 0 ? (currentMatchIndex + 1) : 0;
     matchInfo.innerHTML = '<span class="dot"></span>第 ' + cur + ' / ' + searchMatches.length + ' 个';
   }
+  function scheduleSearchSlice(fn) {
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(fn, { timeout: 80 });
+    else setTimeout(fn, 0);
+  }
+  function cancelSearchRun() {
+    searchToken++;
+    searchInFlight = null;
+    searchDone = true;
+  }
+  function renderSearchItem(m, idx) {
+    const div = document.createElement('div');
+    div.className = 'list-item';
+    div.dataset.idx = String(idx);
+    div.dataset.line = m.line;
+    div.dataset.visualRow = m.visualRow;
+    // 列表内高亮命中片段：按实际命中范围 [matchStart, matchEnd) 相对摘要切片，
+    // 通配模式下 query 本身不是字面文本（如 第*章），必须用命中范围而非 query 替换
+    const relStart = Math.max(0, m.matchStart - m.snippetStart);
+    const relEnd   = Math.min(m.snippet.length, m.matchEnd - m.snippetStart);
+    const hl = escapeHtml(m.snippet.slice(0, relStart))
+             + '<span style="background:var(--glow);color:var(--text);border-radius:4px;padding:0 2px;">' + escapeHtml(m.snippet.slice(relStart, relEnd)) + '</span>'
+             + escapeHtml(m.snippet.slice(relEnd));
+    const rowNo = m.visualRow >= 0 ? (m.visualRow + 1) : (m.line + 1);
+    div.innerHTML = '<span class="li-name">' + hl + '</span><span class="li-path">第 ' + rowNo + ' 行</span>';
+    div.addEventListener('click', () => applyMatch(idx));
+    searchListEl.appendChild(div);
+  }
+  // 分片搜索（P2-1）：每片 12ms 预算，布局未排完时由本片顺带推进排版；
+  // 新输入 / 换文件立即作废旧代（searchToken），列表也分片渲染，避免大文件主线程长任务。
   function buildSearchList(filter) {
+    const token = ++searchToken;
     const q = (filter || '').trim();
+    searchDone = false;
     searchCount.textContent = '0';
     searchListEl.innerHTML = '';
     searchMatches = [];
     currentMatchIndex = -1; currentMatchLine = -1; currentMatchStart = -1; currentMatchEnd = -1;
-    if (!state.lines.length) { searchListEl.innerHTML = '<div class="empty-list">尚未载入文件</div>'; updateMatchInfo(); return; }
-    if (!q) { searchListEl.innerHTML = '<div class="empty-list">输入关键词定位到文本所在行</div>'; updateMatchInfo(); return; }
-    // 搜索要扫全部逻辑行，而排版分片可能只排到前几千行 —— 先同步补全（幂等，只付一次）
-    ensureAllLines();
-    const wild = wildcardToRegExp(q);   // 含 * / ? 时走通配匹配，否则退回普通子串匹配
-    const ql = wild ? '' : q.toLowerCase();
-    for (let i = 0; i < state.lines.length; i++) {
-      const t = state.lines[i] || '';
-      let idx = -1, len = 0;
-      if (wild) {
-        const m = wildcardFind(wild, t);
-        if (!m) continue;
-        idx = m.index; len = m.length;
-      } else {
-        const tl = t.toLowerCase();
-        idx = tl.indexOf(ql);
-        if (idx < 0) continue;
-        len = ql.length;
-      }
-      // 截取命中位置附近文本作为摘要
-      const start = Math.max(0, idx - 14);
-      const end   = Math.min(t.length, idx + len + 28);
-      let snippet = t.slice(start, end);
-      if (start > 0) snippet = '…' + snippet;
-      if (end < t.length) snippet = snippet + '…';
-      // 定位该命中在视觉行中的首个位置（用于跳转/显示行号）
-      // 分块未补齐时该行可能还没算视觉行 —— 先补到它，否则行号与跳转位置都不准。
-      // 命中按行序产出，故这里最坏只会把视觉行补到「最后一个命中所在行」。
-      if (i >= state.computedLines) ensureRowsUpTo(i);
-      let visualRow = state.lineFirstVisualRow[i];
-      for (let v = visualRow; v < state.visualRows.length && state.visualRows[v].lineIndex === i; v++) {
-        if (state.visualRows[v].start <= idx && idx < state.visualRows[v].end) { visualRow = v; break; }
-      }
-      searchMatches.push({ line: i, visualRow, snippet, snippetStart: start, query: q, matchStart: idx, matchEnd: idx + len });
+    if (!state.lines.length) {
+      searchListEl.innerHTML = '<div class="empty-list">尚未载入文件</div>';
+      updateMatchInfo(); searchDone = true; searchInFlight = null;
+      return Promise.resolve([]);
     }
-    searchCount.textContent = searchMatches.length;
-    updateMatchInfo();
-    if (!searchMatches.length) { searchListEl.innerHTML = '<div class="empty-list">未找到匹配</div>'; return; }
-    searchMatches.forEach((m, idx) => {
-      const div = document.createElement('div');
-      div.className = 'list-item';
-      div.dataset.line = m.line;
-      div.dataset.visualRow = m.visualRow;
-      // 列表内高亮命中片段：按实际命中范围 [matchStart, matchEnd) 相对摘要切片，
-      // 通配模式下 query 本身不是字面文本（如 第*章），必须用命中范围而非 query 替换
-      const relStart = Math.max(0, m.matchStart - m.snippetStart);
-      const relEnd   = Math.min(m.snippet.length, m.matchEnd - m.snippetStart);
-      const hl = escapeHtml(m.snippet.slice(0, relStart))
-               + '<span style="background:var(--glow);color:var(--text);border-radius:4px;padding:0 2px;">' + escapeHtml(m.snippet.slice(relStart, relEnd)) + '</span>'
-               + escapeHtml(m.snippet.slice(relEnd));
-      div.innerHTML = '<span class="li-name">' + hl + '</span><span class="li-path">第 ' + (m.visualRow + 1) + ' 行</span>';
-      div.addEventListener('click', () => applyMatch(idx));
-      searchListEl.appendChild(div);
-    });
+    if (!q) {
+      searchListEl.innerHTML = '<div class="empty-list">输入关键词定位到文本所在行</div>';
+      updateMatchInfo(); searchDone = true; searchInFlight = null;
+      return Promise.resolve([]);
+    }
+    const wild = wildcardToRegExp(q);   // 含 * / ? 时走通配匹配，否则普通子串匹配
+    // 纯中文/无 ASCII 字母时忽略大小写没有意义，直接 indexOf 零分配；
+    // 含字母才用带 i 的正则，避免每行 toLowerCase() 分配新字符串（50 万行 GC 压力）
+    const plainRe = (!wild && /[A-Za-z]/.test(q)) ? new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null;
+    const plainLiteral = (!wild && !plainRe) ? q : '';
+    const found = [];
+    let cursor = 0;
+    let resolveFn;
+    const promise = new Promise((res) => { resolveFn = res; });
+    searchInFlight = promise;
+
+    const finalize = () => {
+      if (token !== searchToken) { resolveFn([]); return; }
+      searchMatches = found;
+      searchCount.textContent = String(found.length);
+      updateMatchInfo();
+      if (!found.length) {
+        searchListEl.innerHTML = '<div class="empty-list">未找到匹配</div>';
+        searchDone = true;
+        if (searchInFlight === promise) searchInFlight = null;
+        resolveFn(found);
+        return;
+      }
+      let renderIdx = 0;
+      const renderSlice = () => {
+        if (token !== searchToken) { resolveFn([]); return; }
+        const t0 = performance.now();
+        while (renderIdx < searchMatches.length && performance.now() - t0 < SEARCH_SLICE_MS) {
+          const batchEnd = Math.min(searchMatches.length, renderIdx + 100);
+          for (; renderIdx < batchEnd; renderIdx++) renderSearchItem(searchMatches[renderIdx], renderIdx);
+        }
+        if (renderIdx < searchMatches.length) { scheduleSearchSlice(renderSlice); return; }
+        searchDone = true;
+        if (searchInFlight === promise) searchInFlight = null;
+        resolveFn(searchMatches);
+      };
+      scheduleSearchSlice(renderSlice);
+    };
+
+    const scanSlice = () => {
+      if (token !== searchToken) { resolveFn([]); return; }
+      const t0 = performance.now();
+      while (performance.now() - t0 < SEARCH_SLICE_MS) {
+        if (cursor >= state.lines.length) {
+          if (state.layoutDone) break;
+          const before = state.lines.length;
+          layoutFillChunk();               // 排版分片未完成：在预算内顺带推进，避免一次性同步排完
+          if (state.lines.length === before && !state.layoutDone) break;   // 防御：无进展即停，防止忙等
+          continue;
+        }
+        const end = Math.min(state.lines.length, cursor + 200);
+        for (; cursor < end; cursor++) {
+          const t = state.lines[cursor] || '';
+          let idx = -1, len = 0;
+          if (wild) {
+            const m = wildcardFind(wild, t);
+            if (!m) continue;
+            idx = m.index; len = m.length;
+          } else if (plainRe) {
+            const m = plainRe.exec(t);
+            if (!m) continue;
+            idx = m.index; len = m[0].length;
+          } else {
+            idx = t.indexOf(plainLiteral);
+            if (idx < 0) continue;
+            len = plainLiteral.length;
+          }
+          // 截取命中位置附近文本作为摘要
+          const start = Math.max(0, idx - 14);
+          const stop  = Math.min(t.length, idx + len + 28);
+          let snippet = t.slice(start, stop);
+          if (start > 0) snippet = '…' + snippet;
+          if (stop < t.length) snippet = snippet + '…';
+          // 视觉行号：已构建的行直接查表；未构建的留 -1，列表先按逻辑行号兜底，
+          // 点击跳转时 applyMatch 会实时重算精确视觉行并在正文定位。
+          let visualRow = -1;
+          if (cursor < state.computedLines) {
+            visualRow = state.lineFirstVisualRow[cursor];
+            for (let v = visualRow; v < state.visualRows.length && state.visualRows[v].lineIndex === cursor; v++) {
+              if (state.visualRows[v].start <= idx && idx < state.visualRows[v].end) { visualRow = v; break; }
+            }
+          }
+          found.push({ line: cursor, visualRow, snippet, snippetStart: start, query: q, matchStart: idx, matchEnd: idx + len });
+        }
+      }
+      if (token !== searchToken) { resolveFn([]); return; }
+      if (cursor >= state.lines.length && state.layoutDone) { finalize(); return; }
+      scheduleSearchSlice(scanSlice);
+    };
+    scheduleSearchSlice(scanSlice);
+    return promise;
   }
 
   // 定位到指定命中项：正文滚动 + 正文内联高亮 + 列表高亮 + 序号显示
@@ -4700,14 +4964,16 @@
     currentMatchEnd = m.matchEnd;
     // 根据当前布局重新计算命中位置对应的视觉行（避免字号/窗口改变后视觉行偏移）
     const visualRow = lineCharToVisualRow(m.line, m.matchStart);
-    // 列表高亮并使当前项可见
+    // 列表高亮并使当前项可见（按列表索引定位：视觉行号可能在扫描后才算出）
     const items = searchListEl.querySelectorAll('.list-item');
     let activeItem = null;
     items.forEach(el => {
-      const on = parseInt(el.dataset.line, 10) === m.line && parseInt(el.dataset.visualRow, 10) === visualRow;
+      const on = parseInt(el.dataset.idx, 10) === idx;
       el.classList.toggle('active', on);
       if (on) activeItem = el;
     });
+    const activeItemRow = activeItem && activeItem.querySelector('.li-path');
+    if (activeItemRow) activeItemRow.textContent = '第 ' + (visualRow + 1) + ' 行';
     if (activeItem) activeItem.scrollIntoView({ block: 'nearest' });
     updateMatchInfo();
     resetAutoTimer();   // 手动跳转重置自动翻页计时
@@ -4727,8 +4993,9 @@
   function refreshSearchAfterLayout() {
     if (!locSearch.value.trim()) return;
     const savedIdx = currentMatchIndex;
-    buildSearchList(locSearch.value);
-    if (savedIdx >= 0 && savedIdx < searchMatches.length) applyMatch(savedIdx);
+    buildSearchList(locSearch.value).then((matches) => {
+      if (savedIdx >= 0 && savedIdx < matches.length) applyMatch(savedIdx);
+    });
   }
   // 下一处：到末尾后循环回第一个
   function gotoNextMatch() {
@@ -4750,7 +5017,7 @@
       document.documentElement.setAttribute('data-theme', t);
     }
     [...themeSeg.children].forEach(b => b.classList.toggle('active', b.dataset.theme === t));
-    try { localStorage.setItem('txtreader-theme', t); } catch (e) {}
+    safe(() => localStorage.setItem('txtreader-theme', t), 'theme.save', { toast: '主题设置保存失败' });
     drawRuler();   // 标尺配色跟随主题
   }
 
@@ -4781,11 +5048,11 @@
       if (READ_WIDTHS[saved.width]) readSettings.width = saved.width;
       if (saved.theme === 'dark' || saved.theme === 'light') readSettings.theme = saved.theme;
     }
-  } catch (e) {}
+  } catch (e) { console.warn('[reading.load]', e); }
   let lastLightIdx = 0, lastDarkIdx = 3;
 
   function persistReading() {
-    try { localStorage.setItem('txtreader-reading', JSON.stringify(readSettings)); } catch (e) {}
+    safe(() => localStorage.setItem('txtreader-reading', JSON.stringify(readSettings)), 'reading.save', { toast: '阅读设置保存失败' });
   }
   function updateReadPad() {
     const v = READ_WIDTHS[readSettings.width];
@@ -4914,7 +5181,7 @@
 
   favSort.addEventListener('change', () => {
     favSortMode = favSort.value === 'name' ? 'name' : 'time';
-    try { localStorage.setItem(FAV_SORT_KEY, favSortMode); } catch (e) {}
+    safe(() => localStorage.setItem(FAV_SORT_KEY, favSortMode), 'favsort.save');
     buildFavList();
   });
   // 顶栏按钮：侧边栏独占 / 恢复（无独占时独占上次独占的面板，默认文件列表）
@@ -4950,8 +5217,7 @@
   });
 
   themeSeg.addEventListener('click', (e) => { const btn = e.target.closest('button'); if (btn) setTheme(btn.dataset.theme); });
-  let savedTheme = 'system';
-  try { savedTheme = localStorage.getItem('txtreader-theme') || 'system'; } catch (e) {}
+  const savedTheme = safe(() => localStorage.getItem('txtreader-theme') || 'system', 'theme.load', { fallback: 'system' });
   setTheme(savedTheme);
   if (window.matchMedia) {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (savedTheme === 'system') setTheme('system'); });
@@ -5097,7 +5363,7 @@
     if (!captureSelection()) { hideSelBar(); return; }
     const sel = window.getSelection();
     let rect = null;
-    try { rect = sel.getRangeAt(0).getBoundingClientRect(); } catch (e) {}
+    safe(() => { rect = sel.getRangeAt(0).getBoundingClientRect(); }, 'sel.rect');
     if (!rect || (!rect.width && !rect.height)) { hideSelBar(); return; }
     selBar.classList.add('show');
     const bw = selBar.offsetWidth || 200, bh = selBar.offsetHeight || 40;
@@ -5171,10 +5437,16 @@
     lastQuery = locSearch.value.trim();
   });
   // 搜索按钮 / 回车：首次跳到第一个匹配，之后依次跳下一处，末处循环回第一个
-  function triggerSearch() {
+  async function triggerSearch() {
     const q = locSearch.value.trim();
     if (!q) { locSearch.focus(); return; }
-    if (q !== lastQuery) { buildSearchList(q); lastQuery = q; }  // 仅关键词变化时重建列表，保留索引
+    let pending;
+    if (q !== lastQuery) { pending = buildSearchList(q); lastQuery = q; }  // 仅关键词变化时重建列表，保留索引
+    else if (!searchDone && searchInFlight) pending = searchInFlight;
+    else pending = Promise.resolve(searchMatches);
+    const tokenAtStart = searchToken;
+    await pending;
+    if (tokenAtStart !== searchToken) return;         // 等待期间已发起新搜索 / 换了文件
     if (!searchMatches.length) { locSearch.focus(); return; }
     gotoNextMatch();
     locSearch.focus();
