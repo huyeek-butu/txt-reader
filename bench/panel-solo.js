@@ -3,14 +3,14 @@
  * 侧栏面板独占 · 回归测试（v1.23-panel-solo）
  *
  * 需求：单击面板标题栏 → 其他栏最小化为标题条、该栏铺满其余空间；
- *       再单击该栏标题栏 → 恢复三栏默认均分。
+ *       再单击该栏标题栏 → 恢复默认分配（各栏高度回到基线）。
  *
  * 覆盖：
- *   0. 基线：三栏默认均分
+ *   0. 基线：默认分配（v1.35 起五栏：文件/收藏/搜索/目录/摘录）
  *   1. 单击标题栏 → 独占（其他栏 body 隐藏、高度=标题条；该栏铺满）
  *   2. 标题栏内按钮不触发独占（chev 折叠照旧、面板操作按钮照旧）
  *   3. 独占中点另一栏 → 切换独占
- *   4. 再单击独占栏标题栏 → 还原三栏均分
+ *   4. 再单击独占栏标题栏 → 还原默认分配
  *   5. 被折叠过的栏独占时自动展开
  *
  * 用法：node bench/panel-solo.js [--port 9533]
@@ -62,9 +62,9 @@ async function main() {
     await cdp.waitFor(`document.querySelector('#content .row') !== null`, { timeoutMs: 60000, label: '首屏' });
     await sleep(500);
 
-    // 布局读数：三栏高度 / body 可见性 / solo-mode 状态
+    // 布局读数：各栏高度 / body 可见性 / solo-mode 状态
     const readLayout = () => cdp.eval(`(() => {
-      const ids = ['filePanel', 'searchPanel', 'excerptPanel'];
+      const ids = ['filePanel', 'favPanel', 'searchPanel', 'tocPanel', 'excerptPanel'];
       const o = { soloMode: document.getElementById('sidebar').classList.contains('solo-mode') };
       for (const id of ids) {
         const p = document.getElementById(id);
@@ -79,7 +79,7 @@ async function main() {
       }
       const sb = document.getElementById('sidebar');
       o.sidebarH = sb.clientHeight;
-      o.panelCount = sb.querySelectorAll('.panel').length;   // v1.25 起四栏（文件/搜索/目录/摘录）
+      o.panelCount = sb.querySelectorAll('.panel').length;   // v1.35 起五栏（文件/收藏/搜索/目录/摘录）
       o.allSum = [...sb.querySelectorAll('.panel')].reduce((a, p) => a + Math.round(p.getBoundingClientRect().height), 0);
       return o;
     })()`, { awaitPromise: false, returnByValue: true });
@@ -98,12 +98,18 @@ async function main() {
     // 各栏标题条因按钮数不同不等高，不能假设统一 header 高
     const fillsSolo = (L) => approx(L.allSum, L.sidebarH - 12 * (L.panelCount - 1), 4);
 
-    /* ============ 用例 0：三栏默认均分 ============ */
-    console.log('\n=== 用例 0 · 三栏默认均分 ===');
+    /* ============ 用例 0：默认分配 ============ */
+    console.log('\n=== 用例 0 · 默认分配 ===');
     let L = await readLayout();
+    const base = { file: L.filePanel.h, fav: L.favPanel.h, search: L.searchPanel.h, toc: L.tocPanel.h, excerpt: L.excerptPanel.h };
     check('无 solo-mode', L.soloMode === false);
-    check('三栏高度均分（±2px）', approx(L.filePanel.h, L.searchPanel.h, 2) && approx(L.searchPanel.h, L.excerptPanel.h, 2), L.filePanel.h + '/' + L.searchPanel.h + '/' + L.excerptPanel.h);
-    check('三栏 body 均可见', L.filePanel.bodyShown && L.searchPanel.bodyShown && L.excerptPanel.bodyShown);
+    // v1.35 起 5 栏：文件 / 收藏栏 min-height 172、其余 136；空间充足时 flex:1 1 0 仍趋于等分。
+    // 所以断言写成「尾三栏同高 + 文件/收藏不矮于其余栏」，不假设五栏全等。
+    const tailEven = approx(L.searchPanel.h, L.tocPanel.h, 2) && approx(L.searchPanel.h, L.excerptPanel.h, 2);
+    const mainNotLower = L.filePanel.h >= L.searchPanel.h - 1 && L.favPanel.h >= L.searchPanel.h - 1;
+    check('默认分配符合五栏规格（搜索/目录/摘录同高，文件/收藏不矮于其余栏）', tailEven && mainNotLower,
+      [L.filePanel.h, L.favPanel.h, L.searchPanel.h, L.tocPanel.h, L.excerptPanel.h].join('/'));
+    check('五栏 body 均可见', [L.filePanel, L.favPanel, L.searchPanel, L.tocPanel, L.excerptPanel].every(p => p.bodyShown));
 
     /* ============ 用例 1：单击标题栏 → 独占 ============ */
     console.log('\n=== 用例 1 · 单击独占 ===');
@@ -144,9 +150,13 @@ async function main() {
     await clickHead('filePanel', 1);
     L = await readLayout();
     check('退出 solo-mode', L.soloMode === false);
-    check('三栏均无 soloed 标记', !L.filePanel.soloed && !L.searchPanel.soloed && !L.excerptPanel.soloed);
-    check('三栏恢复均分（±2px）', approx(L.filePanel.h, L.searchPanel.h, 2) && approx(L.searchPanel.h, L.excerptPanel.h, 2), L.filePanel.h + '/' + L.searchPanel.h + '/' + L.excerptPanel.h);
-    check('三栏 body 均恢复可见', L.filePanel.bodyShown && L.searchPanel.bodyShown && L.excerptPanel.bodyShown);
+    check('五栏均无 soloed 标记', ![L.filePanel, L.favPanel, L.searchPanel, L.tocPanel, L.excerptPanel].some(p => p.soloed));
+    check('还原后各栏高度回到基线（±2px）',
+      approx(L.filePanel.h, base.file, 2) && approx(L.favPanel.h, base.fav, 2) &&
+      approx(L.searchPanel.h, base.search, 2) && approx(L.tocPanel.h, base.toc, 2) &&
+      approx(L.excerptPanel.h, base.excerpt, 2),
+      [L.filePanel.h, L.favPanel.h, L.searchPanel.h, L.tocPanel.h, L.excerptPanel.h].join('/'));
+    check('五栏 body 均恢复可见', [L.filePanel, L.favPanel, L.searchPanel, L.tocPanel, L.excerptPanel].every(p => p.bodyShown));
 
     /* ============ 用例 5：被折叠过的栏独占时自动展开 ============ */
     console.log('\n=== 用例 5 · 折叠栏独占自动展开 ===');
